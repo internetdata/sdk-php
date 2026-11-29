@@ -108,9 +108,11 @@ final class LookupTest extends TestCase
                 'longitude' => 0, 'accuracy_radius' => 0, 'geoname_id' => '', 'dma_code' => '',
                 'last_changed' => '',
             ],
-            'company' => ['type' => '', 'country' => ''],
+            'company' => [
+                'name' => 'M247 LTD Vienna Infrastructure', 'domain' => 'm247.ro', 'type' => '', 'country' => '',
+            ],
             'abuse' => [
-                'name' => '', 'phone' => '', 'address' => '', 'country' => '', 'network' => '',
+                'email' => 'abuse@m247.ro', 'name' => '', 'phone' => '', 'address' => '', 'country' => '', 'network' => '',
                 'validated' => false, 'unvalidated_since' => '',
             ],
         ];
@@ -123,7 +125,7 @@ final class LookupTest extends TestCase
             $body[$wire] = new \stdClass();
         }
         foreach ($inner as $object => $members) {
-            $body[$object] = array_merge($body[$object], $members);
+            $body[$object] = array_merge($body[$object] ?? [], $members);
         }
         $body['web'] = [];
         $body['whois'] = ['id' => '', 'name' => '', 'org' => '', 'country' => '', 'status' => '', 'source' => '',
@@ -159,9 +161,15 @@ final class LookupTest extends TestCase
         foreach ($details as $wire => $property) {
             self::assertNull($absent->{$property}, "{$wire} left out must stay null, not empty");
         }
+        $held = ['company' => ['name', 'domain'], 'abuse' => ['email']];
         foreach ($inner as $object => $members) {
             foreach (array_keys($members) as $wire) {
                 $property = lcfirst(str_replace('_', '', ucwords($wire, '_')));
+                if (in_array($wire, $held[$object] ?? [], true)) {
+                    // The object itself is left out, and reads empty at its required members.
+                    self::assertSame('', $absent->{$object}->{$property}, "{$object}.{$wire} left out reads ''");
+                    continue;
+                }
                 self::assertNull($absent->{$object}->{$property}, "{$object}.{$wire} left out must stay null");
             }
         }
@@ -332,7 +340,7 @@ final class LookupTest extends TestCase
                 [
                     'status' => 429,
                     'headers' => ['Retry-After' => '2'],
-                    'body' => ['error' => 'rate limit for Unlimited lookups exceeded'],
+                    'body' => ['error' => 'rate limit for free lookups exceeded'],
                 ],
                 Stub::ok(Stub::answer('9.9.9.9', ['is_tor' => true])),
             ],
@@ -1133,9 +1141,9 @@ final class LookupTest extends TestCase
         self::assertSame('2026-11-21', $result->bot->firstSeen);
         self::assertSame('2026-11-22', $result->bot->lastSeen);
 
-        $unlimited = self::lookupOnce(Stub::answer('66.249.66.2', ['is_bot' => true]));
-        self::assertTrue($unlimited->isBot, 'is_bot reads as served');
-        self::assertNull($unlimited->bot, 'bot left out must stay null, not empty');
+        $free = self::lookupOnce(Stub::answer('66.249.66.2', ['is_bot' => true]));
+        self::assertTrue($free->isBot, 'is_bot reads as served');
+        self::assertNull($free->bot, 'bot left out must stay null, not empty');
     }
 
     public function testMyIpAnswersForTheCallingAddress(): void

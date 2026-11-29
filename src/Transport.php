@@ -327,7 +327,7 @@ final class Transport
             return null;
         }
         $names = match ($type) {
-            LookupResponse::class => array_values(HeldMembers::FLAGS),
+            LookupResponse::class => [...array_values(HeldMembers::FLAGS), ...HeldMembers::OBJECTS],
             WireAsn::class => [HeldMembers::ASN],
             default => [],
         };

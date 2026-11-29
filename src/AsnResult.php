@@ -27,36 +27,37 @@ final class AsnResult
         public readonly string $allocated,
         /** Its operator's domain. */
         public readonly string $domain,
-        /** The kind of network it runs. On a paid plan or the trial. */
+        /** The kind of network it runs. On a paid plan or a free key's full answers. */
         public readonly ?string $type = null,
-        /** IPv4 addresses it announces. On a paid plan or the trial. */
+        /** IPv4 addresses it announces. On a paid plan or a free key's full answers. */
         public readonly ?int $numIps = null,
-        /** IPv4 prefixes it announces. On a paid plan or the trial. */
+        /** IPv4 prefixes it announces. On a paid plan or a free key's full answers. */
         public readonly ?int $numPrefixes4 = null,
-        /** IPv6 prefixes it announces. On a paid plan or the trial. */
+        /** IPv6 prefixes it announces. On a paid plan or a free key's full answers. */
         public readonly ?int $numPrefixes6 = null,
-        /** Its announcements RPKI calls valid. On a paid plan or the trial. */
+        /** Its announcements RPKI calls valid. On a paid plan or a free key's full answers. */
         public readonly ?int $rpkiValid = null,
-        /** Its announcements RPKI calls invalid. On a paid plan or the trial. */
+        /** Its announcements RPKI calls invalid. On a paid plan or a free key's full answers. */
         public readonly ?int $rpkiInvalid = null,
-        /** Its announcements with no RPKI record. On a paid plan or the trial. */
+        /** Its announcements with no RPKI record. On a paid plan or a free key's full answers. */
         public readonly ?int $rpkiNotFound = null,
         /**
          * Its ASN Whois record, every column, empty where the registry states nothing. On a paid plan
-         * or the trial.
+         * or a free key's full answers.
          *
          * @var array<string, string>|null
          */
         public readonly ?array $whois = null,
         /**
-         * What it announces, IPv4 then IPv6, up to 20000 a family. On a paid plan or the trial.
+         * What it announces, IPv4 then IPv6, up to 20000 a family. On a paid plan or a free key's full answers.
          *
          * @var list<AsnPrefix>|null
          */
         public readonly ?array $prefixes = null,
         /**
-         * On every answer to a key on the free plan, and on no other: `false` while the trial of
-         * every field lasts, `true` once the answer has Unlimited's fields.
+         * On every answer to a key on the free plan, and on no other: `false` while the
+         * organization's lookups of the UTC day answer every field, `true` once those are used up
+         * and the answer has the basics.
          */
         public readonly ?bool $trialExpired = null,
         /**
@@ -67,44 +68,44 @@ final class AsnResult
         public readonly array $raw = [],
         /**
          * Its rank in ASN Extended by customer cone, 1 the largest; `0` for an AS seen in no AS
-         * path. On a paid plan or the trial.
+         * path. On a paid plan or a free key's full answers.
          */
         public readonly ?int $rank = null,
         /**
          * Whether it is one of the transit-free networks at the top of the hierarchy. On a paid plan
-         * or the trial.
+         * or a free key's full answers.
          */
         public readonly ?bool $tier1 = null,
-        /** How many AS numbers it gets transit from. On a paid plan or the trial. */
+        /** How many AS numbers it gets transit from. On a paid plan or a free key's full answers. */
         public readonly ?int $numUpstreams = null,
         /**
-         * Those AS numbers, ascending, up to 20000. On a paid plan or the trial.
+         * Those AS numbers, ascending, up to 20000. On a paid plan or a free key's full answers.
          *
          * @var list<int>|null
          */
         public readonly ?array $upstreams = null,
-        /** How many AS numbers it exchanges its own and its customers' routes with. On a paid plan or the trial. */
+        /** How many AS numbers it exchanges its own and its customers' routes with. On a paid plan or a free key's full answers. */
         public readonly ?int $numPeers = null,
         /**
-         * Those AS numbers, ascending, up to 20000. On a paid plan or the trial.
+         * Those AS numbers, ascending, up to 20000. On a paid plan or a free key's full answers.
          *
          * @var list<int>|null
          */
         public readonly ?array $peers = null,
-        /** How many AS numbers it provides transit to. On a paid plan or the trial. */
+        /** How many AS numbers it provides transit to. On a paid plan or a free key's full answers. */
         public readonly ?int $numDownstreams = null,
         /**
-         * Those AS numbers, ascending, up to 20000. On a paid plan or the trial.
+         * Those AS numbers, ascending, up to 20000. On a paid plan or a free key's full answers.
          *
          * @var list<int>|null
          */
         public readonly ?array $downstreams = null,
-        /** How many registered domains it hosts, and the 10 most popular. On a paid plan or the trial. */
+        /** How many registered domains it hosts, and the 10 most popular. On a paid plan or a free key's full answers. */
         public readonly ?AsnHostedDomains $hostedDomains = null,
         /**
          * On every answer to a key on a paid plan, and on no other: `false` while the answer has
          * every field, `true` once its organization's overage cap is reached and the answer has
-         * Unlimited's. Lookups answered past the cap are not billed.
+         * the basics. Lookups answered past the cap are not billed.
          */
         public readonly ?bool $capReached = null,
     ) {

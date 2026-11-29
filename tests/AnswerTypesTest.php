@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace InternetData\Tests;
 
+use InternetData\AbuseContact;
 use InternetData\Client;
+use InternetData\Company;
 use InternetData\ErrorKind;
 use InternetData\InternetDataException;
 use InternetData\Options;
@@ -99,6 +101,22 @@ final class AnswerTypesTest extends TestCase
                 ...Stub::answer('9.9.9.9')['location'], 'latitude' => '48.2',
             ]]),
             'abuse.validated "yes"' => $lookup(['abuse' => ['email' => '', 'validated' => 'yes']]),
+            'company null' => $lookup(['company' => null]),
+            'company 1' => $lookup(['company' => 1]),
+            'company "x"' => $lookup(['company' => 'x']),
+            'company as a list' => $lookup(['company' => ['x']]),
+            'company {}' => $lookup(['company' => new \stdClass()]),
+            'company without its domain' => $lookup(['company' => ['name' => 'Acme']]),
+            'company.name null' => $lookup(['company' => ['name' => null, 'domain' => '']]),
+            'company.domain 1' => $lookup(['company' => ['name' => '', 'domain' => 1]]),
+            'company.type 1' => $lookup(['company' => ['name' => '', 'domain' => '', 'type' => 1]]),
+            'abuse null' => $lookup(['abuse' => null]),
+            'abuse 1' => $lookup(['abuse' => 1]),
+            'abuse "x"' => $lookup(['abuse' => 'x']),
+            'abuse as a list' => $lookup(['abuse' => ['x']]),
+            'abuse {}' => $lookup(['abuse' => new \stdClass()]),
+            'abuse.email null' => $lookup(['abuse' => ['email' => null]]),
+            'abuse.email 1' => $lookup(['abuse' => ['email' => 1]]),
             'hosted_domains.total "4"' => $lookup(['hosted_domains' => ['total' => '4']]),
             'hosted_domains.domains "x"' => $lookup(['hosted_domains' => ['total' => 1, 'domains' => 'x']]),
             'hosted_domains.domains [1]' => $lookup(['hosted_domains' => ['total' => 1, 'domains' => [1]]]),
@@ -344,6 +362,60 @@ final class AnswerTypesTest extends TestCase
             self::assertArrayNotHasKey($wire, $result->raw, $wire);
             self::assertCount(1, $stub->calls, "{$wire}: read at once, not retried");
         }
+    }
+
+    public function testAnAnswerWithoutCompanyAndAbuseReadsThemEmptyAndShowsThemAbsent(): void
+    {
+        $company = ['name' => 'M247 LTD Vienna Infrastructure', 'domain' => 'm247.ro', 'type' => 'hosting'];
+        $abuse = ['email' => 'abuse@m247.ro', 'name' => 'M247 Europe', 'validated' => true];
+        $served = ['company' => $company, 'abuse' => $abuse];
+        $stub = new Stub([
+            '/9.9.9.1' => Stub::ok(Stub::answer('9.9.9.1')),
+            '/9.9.9.2' => Stub::ok(Stub::answer('9.9.9.2', $served)),
+            '/9.9.9.3' => Stub::ok(Stub::answer('9.9.9.3', ['company' => $company])),
+            '/9.9.9.6' => Stub::ok(Stub::answer('9.9.9.6', ['abuse' => $abuse])),
+            '/batch' => Stub::ok([
+                'results' => [
+                    '9.9.9.4' => Stub::answer('9.9.9.4'),
+                    '9.9.9.5' => Stub::answer('9.9.9.5', $served),
+                ],
+                'errors' => new \stdClass(),
+            ]),
+        ]);
+        $client = new Client(new Options(cache: false, httpClient: $stub->client));
+
+        $batch = $client->lookupBatch(['9.9.9.4', '9.9.9.5']);
+        foreach ([$client->lookup('9.9.9.1'), $batch['9.9.9.4']] as $i => $result) {
+            self::assertInstanceOf(Result::class, $result, "answer {$i}");
+            self::assertEquals(new Company(name: '', domain: ''), $result->company, "answer {$i}");
+            self::assertEquals(new AbuseContact(email: ''), $result->abuse, "answer {$i}");
+            // The nullsafe form a caller may write reads the same as the plain one.
+            self::assertSame('', $result->company?->name, "answer {$i}");
+            self::assertSame('', $result->abuse?->email, "answer {$i}");
+            self::assertNull($result->company->type, "answer {$i}: type is not served");
+            self::assertNull($result->abuse->phone, "answer {$i}: phone is not served");
+            self::assertSame('M247 Europe SRL', $result->asn->name, "answer {$i}");
+            self::assertArrayNotHasKey('company', $result->raw, "answer {$i}");
+            self::assertArrayNotHasKey('abuse', $result->raw, "answer {$i}");
+        }
+        foreach ([$client->lookup('9.9.9.2'), $batch['9.9.9.5']] as $i => $result) {
+            self::assertInstanceOf(Result::class, $result, "served {$i}");
+            self::assertSame('M247 LTD Vienna Infrastructure', $result->company->name, "served {$i}");
+            self::assertSame('hosting', $result->company->type, "served {$i}");
+            self::assertSame('abuse@m247.ro', $result->abuse->email, "served {$i}");
+            self::assertTrue($result->abuse->validated, "served {$i}");
+            self::assertSame($company, $result->raw['company'], "served {$i}");
+            self::assertSame($abuse, $result->raw['abuse'], "served {$i}");
+        }
+        $companyOnly = $client->lookup('9.9.9.3');
+        self::assertSame('m247.ro', $companyOnly->company->domain);
+        self::assertSame('', $companyOnly->abuse->email);
+        self::assertArrayNotHasKey('abuse', $companyOnly->raw);
+        $abuseOnly = $client->lookup('9.9.9.6');
+        self::assertSame('', $abuseOnly->company->name);
+        self::assertSame('abuse@m247.ro', $abuseOnly->abuse->email);
+        self::assertArrayNotHasKey('company', $abuseOnly->raw);
+        self::assertCount(5, $stub->calls, 'each read at once, never retried');
     }
 
     public function testAnAnswerWithoutTheAsnTypeReadsItEmptyAndShowsItAbsent(): void

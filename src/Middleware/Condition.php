@@ -60,9 +60,9 @@ final class Condition
      *
      * A bogon's answer reports nothing missing: it is synthesized in the widest shape, so
      * every member is present but a user agent's verdict, which the client leaves out of it
-     * and no plan gap explains. The eight flags a `Result` holds at `false` and the AS's
-     * `type`, held at `''`, are judged by the wire answer, so one Unlimited leaves out is
-     * reported though it reads `false` or `''`.
+     * and no plan gap explains. The eight flags a `Result` holds at `false`, the AS's `type`,
+     * held at `''`, and `company` and `abuse`, held at an empty object, are judged by the wire
+     * answer, so one the free plan leaves out is reported though it reads `false`, `''` or empty.
      *
      * @param array<mixed> $condition
      * @return list<string>

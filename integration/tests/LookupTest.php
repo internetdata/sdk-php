@@ -30,7 +30,7 @@ use RuntimeException;
  */
 final class LookupTest extends TestCase
 {
-    // What Unlimited leaves out of an address's answer, by the property a caller
+    // What the basics leave out of an address's answer, by the property a caller
     // reads: each must be null, never false or empty.
     private const PAID = [
         'is_vpn' => 'isVpn', 'is_resproxy' => 'isResproxy', 'is_dcproxy' => 'isDcproxy',
@@ -50,7 +50,7 @@ final class LookupTest extends TestCase
     }
 
     #[DataProvider('hosts')]
-    public function testAKeylessLookupAnswersUnlimitedAndLeavesThePaidMembersOut(string $baseUrl): void
+    public function testAKeylessLookupAnswersTheBasicsAndLeavesThePaidMembersOut(string $baseUrl): void
     {
         $facts = [];
         $result = Staging::keyless($baseUrl, static function (array $fact) use (&$facts): void {
@@ -64,10 +64,16 @@ final class LookupTest extends TestCase
         // The assertions a stub cannot make honestly: without a key the members a
         // key adds are ABSENT, which is not the same answer as false.
         foreach (self::PAID as $wire => $property) {
-            self::assertNull($result->{$property}, "{$property} is not on Unlimited, so it must read as null");
+            self::assertNull($result->{$property}, "{$property} is not in the basics, so it must read as null");
             self::assertArrayNotHasKey($wire, $result->raw);
         }
         self::assertNull($result->location->city);
+        // The address's company and abuse contact are a free key's full answers' or a paid plan's:
+        // without a key the answer has neither, and each reads as an empty object.
+        self::assertArrayNotHasKey('company', $result->raw);
+        self::assertArrayNotHasKey('abuse', $result->raw);
+        self::assertSame('', $result->company->name);
+        self::assertSame('', $result->abuse->email);
         self::assertNull($result->company->type);
         self::assertNull($result->abuse->phone);
         self::assertCount(1, $facts);
@@ -75,7 +81,7 @@ final class LookupTest extends TestCase
     }
 
     #[DataProvider('hosts')]
-    public function testAKeylessAsAndDomainLookupAnswerUnlimited(string $baseUrl): void
+    public function testAKeylessAsAndDomainLookupAnswerTheBasics(string $baseUrl): void
     {
         $client = Staging::keyless($baseUrl);
 
@@ -84,7 +90,7 @@ final class LookupTest extends TestCase
         self::assertSame(9009, $asn->asn);
         self::assertNotSame('', $asn->name);
         foreach (['type', 'numIps', 'numPrefixes4', 'numPrefixes6', 'rpkiValid', 'whois', 'prefixes'] as $property) {
-            self::assertNull($asn->{$property}, "AS {$property} is not on Unlimited");
+            self::assertNull($asn->{$property}, "AS {$property} is not in the basics");
         }
 
         $domain = $client->lookupDomain('example.com');
@@ -92,7 +98,7 @@ final class LookupTest extends TestCase
         self::assertSame('example.com', $domain->domain);
         self::assertTrue($domain->isRegistered);
         foreach (['isDisposable', 'disposable', 'dns', 'ipRanges'] as $property) {
-            self::assertNull($domain->{$property}, "domain {$property} is not on Unlimited");
+            self::assertNull($domain->{$property}, "domain {$property} is not in the basics");
         }
     }
 
@@ -187,7 +193,7 @@ final class LookupTest extends TestCase
      * unless the key reached the wire, since an unsent key answers the keyless
      * shape and satisfies a superset check by construction.
      */
-    public function testTheKeyReachesTheWireAndItsAnswerHoldsUnlimitedsAtLeast(): void
+    public function testTheKeyReachesTheWireAndItsAnswerHoldsTheBasicsAtLeast(): void
     {
         $this->skipWithoutTheKey();
         $facts = [];
@@ -200,11 +206,11 @@ final class LookupTest extends TestCase
         }
 
         $keyless = Staging::keyless(Staging::BASE_URL)->lookup(Staging::PROBE);
-        // trial_expired marks a free-plan key's answers, and no other: it is not
+        // trial_expired marks a free key's answers, and no other: it is not
         // a field a plan serves.
         $fields = array_values(array_diff(array_keys($keyed->raw), ['trial_expired']));
         foreach (array_keys($keyless->raw) as $field) {
-            self::assertContains($field, $fields, "the key's answer drops {$field}, which Unlimited serves");
+            self::assertContains($field, $fields, "the key's answer drops {$field}, which the basics serve");
         }
         print 'keyed: ' . count($fields) . ' fields, keyless: ' . count($keyless->raw) . "\n";
     }

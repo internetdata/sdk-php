@@ -16,9 +16,10 @@ final class Options
 {
     public function __construct(
         /**
-         * Your API key. Without one a lookup is on Unlimited, the free plan, with
-         * no daily or monthly cap, and a batch needs a key on a paid plan. A
-         * database download needs a key carrying the `db.download` scope.
+         * Your API key. Without one a lookup needs no key to try and answers the basics,
+         * and a free key answers every field on its organization's first lookups each UTC
+         * day, then the basics. A batch needs a key on a paid plan. A database download
+         * needs a key carrying the `db.download` scope.
          */
         public readonly ?string $apiKey = null,
         public readonly string $baseUrl = Client::DEFAULT_BASE_URL,

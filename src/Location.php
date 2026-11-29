@@ -9,8 +9,8 @@ use InternetData\Internal\Model\Location as WireLocation;
 /**
  * Where the address is.
  *
- * A property only a paid plan or the trial answers is null on Unlimited, which means not in your
- * plan. The rest are set whenever the object is.
+ * A property only a paid plan or a free key's full answers carry is null on the free plan, which
+ * means not in your plan. The rest are set whenever the object is.
  */
 final class Location
 {
@@ -35,25 +35,25 @@ final class Location
         public readonly string $flagEmoji,
         /** The flag's code points, e.g. `U+1F1E6 U+1F1F9`. */
         public readonly string $flagUnicode,
-        /** Region (state or province). On a paid plan or the trial. */
+        /** Region (state or province). On a paid plan or a free key's full answers. */
         public readonly ?string $region = null,
-        /** ISO 3166-2 region code. On a paid plan or the trial. */
+        /** ISO 3166-2 region code. On a paid plan or a free key's full answers. */
         public readonly ?string $regionCode = null,
-        /** City. On a paid plan or the trial. */
+        /** City. On a paid plan or a free key's full answers. */
         public readonly ?string $city = null,
-        /** Postal code. On a paid plan or the trial. */
+        /** Postal code. On a paid plan or a free key's full answers. */
         public readonly ?string $postalCode = null,
-        /** Latitude of the city. On a paid plan or the trial. */
+        /** Latitude of the city. On a paid plan or a free key's full answers. */
         public readonly ?float $latitude = null,
-        /** Longitude of the city. On a paid plan or the trial. */
+        /** Longitude of the city. On a paid plan or a free key's full answers. */
         public readonly ?float $longitude = null,
-        /** Radius in km holding the true location with 67% confidence. On a paid plan or the trial. */
+        /** Radius in km holding the true location with 67% confidence. On a paid plan or a free key's full answers. */
         public readonly ?int $accuracyRadius = null,
-        /** GeoNames ID of the city. On a paid plan or the trial. */
+        /** GeoNames ID of the city. On a paid plan or a free key's full answers. */
         public readonly ?string $geonameId = null,
-        /** US TV market (DMA) code. On a paid plan or the trial. */
+        /** US TV market (DMA) code. On a paid plan or a free key's full answers. */
         public readonly ?string $dmaCode = null,
-        /** The day the range's location last changed. On a paid plan or the trial. */
+        /** The day the range's location last changed. On a paid plan or a free key's full answers. */
         public readonly ?string $lastChanged = null,
     ) {
     }

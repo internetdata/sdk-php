@@ -34,17 +34,18 @@ final class DomainResult
         public readonly bool $hasNs,
         /** It has a CNAME record. */
         public readonly bool $hasCname,
-        /** In Disposable Domain. On a paid plan or the trial. */
+        /** In Disposable Domain. On a paid plan or a free key's full answers. */
         public readonly ?bool $isDisposable = null,
-        /** Its records in Domain DNS, up to 100 of each type. On a paid plan or the trial. */
+        /** Its records in Domain DNS, up to 100 of each type. On a paid plan or a free key's full answers. */
         public readonly ?DomainDns $dns = null,
-        /** Its organization's IP ranges, from Domain IP Ranges. On a paid plan or the trial. */
+        /** Its organization's IP ranges, from Domain IP Ranges. On a paid plan or a free key's full answers. */
         public readonly ?DomainIpRanges $ipRanges = null,
-        /** Disposable Domain's row, empty when `isDisposable` is false. On a paid plan or the trial. */
+        /** Disposable Domain's row, empty when `isDisposable` is false. On a paid plan or a free key's full answers. */
         public readonly ?DisposableDetail $disposable = null,
         /**
-         * On every answer to a key on the free plan, and on no other: `false` while the trial of
-         * every field lasts, `true` once the answer has Unlimited's fields.
+         * On every answer to a key on the free plan, and on no other: `false` while the
+         * organization's lookups of the UTC day answer every field, `true` once those are used up
+         * and the answer has the basics.
          */
         public readonly ?bool $trialExpired = null,
         /**
@@ -56,23 +57,23 @@ final class DomainResult
         /**
          * On every answer to a key on a paid plan, and on no other: `false` while the answer has
          * every field, `true` once its organization's overage cap is reached and the answer has
-         * Unlimited's. Lookups answered past the cap are not billed.
+         * the basics. Lookups answered past the cap are not billed.
          */
         public readonly ?bool $capReached = null,
         /**
          * The network announcing each address in `dns.a` and then `dns.aaaa`, from IP ASN; `[]` where
-         * it resolves to none. On a paid plan or the trial.
+         * it resolves to none. On a paid plan or a free key's full answers.
          *
          * @var list<DomainHost>|null
          */
         public readonly ?array $hosting = null,
-        /** The other registered domains on its first IPv4 address. On a paid plan or the trial. */
+        /** The other registered domains on its first IPv4 address. On a paid plan or a free key's full answers. */
         public readonly ?CohostedDomains $cohostedDomains = null,
-        /** What our crawl last read of its home page. On a paid plan or the trial. */
+        /** What our crawl last read of its home page. On a paid plan or a free key's full answers. */
         public readonly ?DomainWeb $web = null,
-        /** The registered domains whose home page redirects to it. On a paid plan or the trial. */
+        /** The registered domains whose home page redirects to it. On a paid plan or a free key's full answers. */
         public readonly ?DomainRedirects $redirects = null,
-        /** The registered domains whose home page links to it. On a paid plan or the trial. */
+        /** The registered domains whose home page links to it. On a paid plan or a free key's full answers. */
         public readonly ?DomainBacklinks $backlinks = null,
     ) {
     }

@@ -30,7 +30,7 @@ use ValueError;
  * A client for the InternetData API.
  *
  * The key is optional, and a client built without one sends no `Authorization`
- * header at all: a lookup is then on Unlimited, the free plan. A database
+ * header at all: a lookup is then on the free plan and answers the basics. A database
  * download needs a key carrying the `db.download` scope, and `$oauth` needs no
  * key at all.
  *
@@ -230,7 +230,7 @@ final class Client
      *
      * Usage counts against the ALLOWANCE WINDOW - on a paid plan the
      * anniversary of the subscription, not the calendar month and not the
-     * billing period, and on the free plan its trial's window - and it is the same
+     * billing period, and on the free plan the UTC day - and it is the same
      * number a lookup is gated on. It can lag by a few seconds, because
      * requests are counted in memory and flushed in aggregate.
      *

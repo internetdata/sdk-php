@@ -88,8 +88,8 @@ final class Stub
     }
 
     /**
-     * The smallest answer a lookup serves: every member the spec requires, as
-     * Unlimited answers an address in no table, with `$members` laid over it.
+     * The smallest answer a lookup serves: every member the spec requires, as the
+     * free plan answers an address in no table, with `$members` laid over it.
      *
      * @param array<string, mixed> $members
      * @return array<string, mixed>
@@ -125,9 +125,7 @@ final class Stub
                 'country' => 'RO',
                 'rpki_status' => 'not_found',
             ],
-            'company' => ['name' => 'M247 LTD Vienna Infrastructure', 'domain' => 'm247.ro'],
             'hostname' => '',
-            'abuse' => ['email' => 'abuse@m247.ro'],
         ], $members);
     }
 

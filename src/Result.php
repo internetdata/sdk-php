@@ -14,9 +14,11 @@ use InternetData\Internal\Model\LookupResponse;
  * and no". Write `$result->isVpn ?? false` when you only care whether the address is flagged.
  *
  * Eight flags are a plain `bool` and never null: `isBot`, `isCarrier`, `isSatellite`, `isSsh`,
- * `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent`. Unlimited's answer leaves them out and
+ * `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent`. The free plan's answer leaves them out and
  * they read `false`, so for these `false` can also mean "not in your plan":
- * `array_key_exists('is_carrier', $result->raw)` tells the two apart.
+ * `array_key_exists('is_carrier', $result->raw)` tells the two apart. `company` and `abuse` are a
+ * plain object and never null either: where the answer leaves them out, which a free plan's does,
+ * each reads as an object with its `name` and `domain`, or its `email`, `''`.
  *
  * A detail object that is present but empty (`isEmpty()`) means the flag above it is false. A
  * populated one always carries every one of its properties.
@@ -37,19 +39,19 @@ final class Result
         public readonly bool $isRelay,
         /** In Anycast IP: announced from many places at once. */
         public readonly bool $isAnycast,
-        /** In Carrier IP: a mobile carrier's address space. On a paid plan or the trial. */
+        /** In Carrier IP: a mobile carrier's address space. On a paid plan or a free key's full answers. */
         public readonly bool $isCarrier,
-        /** In Satellite IP: a satellite operator's address space. On a paid plan or the trial. */
+        /** In Satellite IP: a satellite operator's address space. On a paid plan or a free key's full answers. */
         public readonly bool $isSatellite,
-        /** In SSH IP: an SSH server answered here. On a paid plan or the trial. */
+        /** In SSH IP: an SSH server answered here. On a paid plan or a free key's full answers. */
         public readonly bool $isSsh,
-        /** In SMTP IP: a mail server answered here. On a paid plan or the trial. */
+        /** In SMTP IP: a mail server answered here. On a paid plan or a free key's full answers. */
         public readonly bool $isSmtp,
-        /** In Web IP: a web server answered here on port 80 or 443. On a paid plan or the trial. */
+        /** In Web IP: a web server answered here on port 80 or 443. On a paid plan or a free key's full answers. */
         public readonly bool $isWeb,
-        /** In DNS Resolver IP: an open DNS resolver answered here. On a paid plan or the trial. */
+        /** In DNS Resolver IP: an open DNS resolver answered here. On a paid plan or a free key's full answers. */
         public readonly bool $isDnsResolver,
-        /** In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On a paid plan or the trial. */
+        /** In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On a paid plan or a free key's full answers. */
         public readonly bool $isBittorrent,
         /** Tor IP's row, empty when `isTor` is false. */
         public readonly ClassDetail $tor,
@@ -59,77 +61,84 @@ final class Result
         public readonly Location $location,
         /** The network announcing the address. */
         public readonly Asn $asn,
-        /** Who uses the address. */
+        /**
+         * Who uses the address. On a paid plan or a free key's full answers: an object with its
+         * `name` and `domain` empty where the answer leaves it out.
+         */
         public readonly Company $company,
         /**
          * The name the address's reverse DNS (PTR) record points to in IP RDNS, empty when it has
          * none.
          */
         public readonly string $hostname,
-        /** Where to report abuse from the address. */
+        /**
+         * Where to report abuse from the address. On a paid plan or a free key's full answers: an
+         * object with its `email` empty where the answer leaves it out.
+         */
         public readonly AbuseContact $abuse,
-        /** In VPN IP: a VPN service's server. On a paid plan or the trial. */
+        /** In VPN IP: a VPN service's server. On a paid plan or a free key's full answers. */
         public readonly ?bool $isVpn = null,
         /**
-         * In Residential Proxy IP's 90-day window: a residential proxy exit. On a paid plan or the
-         * trial.
+         * In Residential Proxy IP's 90-day window: a residential proxy exit. On a paid plan or a
+         * free key's full answers.
          */
         public readonly ?bool $isResproxy = null,
-        /** In Datacenter Proxy IP's 90-day window. On a paid plan or the trial. */
+        /** In Datacenter Proxy IP's 90-day window. On a paid plan or a free key's full answers. */
         public readonly ?bool $isDcproxy = null,
-        /** In Mobile Proxy IP's 90-day window. On a paid plan or the trial. */
+        /** In Mobile Proxy IP's 90-day window. On a paid plan or a free key's full answers. */
         public readonly ?bool $isMobproxy = null,
         /**
          * In Public Proxy IP: a public proxy listens here, or its traffic left from here. On
-         * a paid plan or the trial.
+         * a paid plan or a free key's full answers.
          */
         public readonly ?bool $isPubproxy = null,
-        /** In Hosting IP: a hosting or cloud network. On a paid plan or the trial. */
+        /** In Hosting IP: a hosting or cloud network. On a paid plan or a free key's full answers. */
         public readonly ?bool $isHosting = null,
-        /** In CDN IP: a content delivery network. On a paid plan or the trial. */
+        /** In CDN IP: a content delivery network. On a paid plan or a free key's full answers. */
         public readonly ?bool $isCdn = null,
-        /** VPN IP's row, empty when `isVpn` is false. On a paid plan or the trial. */
+        /** VPN IP's row, empty when `isVpn` is false. On a paid plan or a free key's full answers. */
         public readonly ?ClassDetail $vpn = null,
-        /** Residential Proxy IP's row, empty when `isResproxy` is false. On a paid plan or the trial. */
+        /** Residential Proxy IP's row, empty when `isResproxy` is false. On a paid plan or a free key's full answers. */
         public readonly ?ProxyDetail $resproxy = null,
-        /** Datacenter Proxy IP's row, empty when `isDcproxy` is false. On a paid plan or the trial. */
+        /** Datacenter Proxy IP's row, empty when `isDcproxy` is false. On a paid plan or a free key's full answers. */
         public readonly ?ProxyDetail $dcproxy = null,
-        /** Mobile Proxy IP's row, empty when `isMobproxy` is false. On a paid plan or the trial. */
+        /** Mobile Proxy IP's row, empty when `isMobproxy` is false. On a paid plan or a free key's full answers. */
         public readonly ?ProxyDetail $mobproxy = null,
-        /** Public Proxy IP's row, empty when `isPubproxy` is false. On a paid plan or the trial. */
+        /** Public Proxy IP's row, empty when `isPubproxy` is false. On a paid plan or a free key's full answers. */
         public readonly ?PubproxyDetail $pubproxy = null,
-        /** Hosting IP's row, empty when `isHosting` is false. On a paid plan or the trial. */
+        /** Hosting IP's row, empty when `isHosting` is false. On a paid plan or a free key's full answers. */
         public readonly ?ClassDetail $hosting = null,
-        /** CDN IP's row, empty when `isCdn` is false. On a paid plan or the trial. */
+        /** CDN IP's row, empty when `isCdn` is false. On a paid plan or a free key's full answers. */
         public readonly ?ClassDetail $cdn = null,
-        /** Carrier IP's row, empty when `isCarrier` is false. On a paid plan or the trial. */
+        /** Carrier IP's row, empty when `isCarrier` is false. On a paid plan or a free key's full answers. */
         public readonly ?CarrierDetail $carrier = null,
-        /** Satellite IP's row, empty when `isSatellite` is false. On a paid plan or the trial. */
+        /** Satellite IP's row, empty when `isSatellite` is false. On a paid plan or a free key's full answers. */
         public readonly ?SatelliteDetail $satellite = null,
-        /** SSH IP's row, empty when `isSsh` is false. On a paid plan or the trial. */
+        /** SSH IP's row, empty when `isSsh` is false. On a paid plan or a free key's full answers. */
         public readonly ?SshDetail $ssh = null,
-        /** SMTP IP's row, empty when `isSmtp` is false. On a paid plan or the trial. */
+        /** SMTP IP's row, empty when `isSmtp` is false. On a paid plan or a free key's full answers. */
         public readonly ?SmtpDetail $smtp = null,
         /**
-         * A row per port that answered, lowest first; `[]` when `isWeb` is false. On a paid plan or
-         * the trial.
+         * A row per port that answered, lowest first; `[]` when `isWeb` is false. On a paid plan or a free
+         * key's full answers.
          *
          * @var list<WebDetail>|null
          */
         public readonly ?array $web = null,
-        /** DNS Resolver IP's row, empty when `isDnsResolver` is false. On a paid plan or the trial. */
+        /** DNS Resolver IP's row, empty when `isDnsResolver` is false. On a paid plan or a free key's full answers. */
         public readonly ?DnsResolverDetail $dnsResolver = null,
-        /** BitTorrent IP's row, empty when `isBittorrent` is false. On a paid plan or the trial. */
+        /** BitTorrent IP's row, empty when `isBittorrent` is false. On a paid plan or a free key's full answers. */
         public readonly ?BitTorrentDetail $bittorrent = null,
-        /** IP Whois's most specific record covering the address. On a paid plan or the trial. */
+        /** IP Whois's most specific record covering the address. On a paid plan or a free key's full answers. */
         public readonly ?Whois $whois = null,
-        /** IP RWHOIS's most specific network covering the address. On a paid plan or the trial. */
+        /** IP RWHOIS's most specific network covering the address. On a paid plan or a free key's full answers. */
         public readonly ?Rwhois $rwhois = null,
-        /** How many registered domains resolve to the address, and the 10 most popular. On a paid plan or the trial. */
+        /** How many registered domains resolve to the address, and the 10 most popular. On a paid plan or a free key's full answers. */
         public readonly ?HostedDomains $hostedDomains = null,
         /**
-         * On every answer to a key on the free plan, and on no other: `false` while the trial of
-         * every field lasts, `true` once the answer has Unlimited's fields.
+         * On every answer to a key on the free plan, and on no other: `false` while the
+         * organization's lookups of the UTC day answer every field, `true` once those are used up
+         * and the answer has the basics.
          */
         public readonly ?bool $trialExpired = null,
         /**
@@ -141,16 +150,16 @@ final class Result
         /**
          * On every answer to a key on a paid plan, and on no other: `false` while the answer has
          * every field, `true` once its organization's overage cap is reached and the answer has
-         * Unlimited's. Lookups answered past the cap are not billed.
+         * the basics. Lookups answered past the cap are not billed.
          */
         public readonly ?bool $capReached = null,
         /**
          * In Bot IP: an automated client's address, such as a search engine's or an AI company's
-         * crawler, an uptime monitor, an internet scanner or a webhook sender. On a paid plan or
-         * the trial.
+         * crawler, an uptime monitor, an internet scanner or a webhook sender. On a paid plan or a free
+         * key's full answers.
          */
         public readonly bool $isBot = false,
-        /** Bot IP's row, empty when `isBot` is false. On a paid plan or the trial. */
+        /** Bot IP's row, empty when `isBot` is false. On a paid plan or a free key's full answers. */
         public readonly ?BotDetail $bot = null,
         /**
          * The agent a `User-Agent` sent with the lookup names, and whether the address bears it
@@ -167,7 +176,8 @@ final class Result
      * generated model already distinguishes an ABSENT member from one that is
      * present and false, so every assignment here is a straight copy and a plan
      * that includes a field and answers `false` keeps it. The eight flags
-     * above are held at `bool`, so an absent one reads `false` until the next major.
+     * above are held at `bool`, so an absent one reads `false` until the next major, and
+     * `company` and `abuse` are held at their object, so an absent one reads empty.
      *
      * @param array<string, mixed> $raw
      */

@@ -36,7 +36,7 @@ final class ConformanceTest extends TestCase
     ];
 
     /**
-     * The flags a lookup holds at a plain `bool`, so one Unlimited leaves out reads false:
+     * The flags a lookup holds at a plain `bool`, so one the free plan leaves out reads false:
      * held at their public type until the next major.
      *
      * @var list<string>
@@ -46,12 +46,21 @@ final class ConformanceTest extends TestCase
     ];
 
     /**
-     * The members of an object a lookup holds at a plain `string`, so one Unlimited leaves out
+     * The members of an object a lookup holds at a plain `string`, so one the free plan leaves out
      * reads `''`: held at their public type until the next major.
      *
      * @var array<string, list<string>>
      */
     private const HELD_IN = ['asn' => ['type']];
+
+    /**
+     * The objects a lookup holds at a plain object, so one the free plan leaves out reads as that
+     * object with each member the spec requires `''`, by the member that is required: held at
+     * their public type until the next major.
+     *
+     * @var array<string, list<string>>
+     */
+    private const HELD_OBJECTS = ['company' => ['name', 'domain'], 'abuse' => ['email']];
 
     /** @var array<string, mixed> */
     private static array $data;
@@ -338,8 +347,8 @@ final class ConformanceTest extends TestCase
      * Absent is "not in your plan": a member the plan leaves out is null, never
      * false, zero or empty, inside a shared object too, while a detail served as
      * `{}` (Web IP's `[]`) is present and empty. The eight flags in HELD_FLAGS read
-     * false and the members in HELD_IN `''` where they are absent, and the answer still shows
-     * them absent.
+     * false, the members in HELD_IN `''` and the objects in HELD_OBJECTS an empty object where
+     * they are absent, and the answer still shows them absent.
      */
     public function testEveryLookupKeepsAbsentApartFromFalseAndEmpty(): void
     {
@@ -373,6 +382,19 @@ final class ConformanceTest extends TestCase
             foreach ($expect['absent'] as $key) {
                 if (in_array($key, self::HELD_FLAGS, true)) {
                     self::assertFalse($result->{self::camel($key)}, "{$name}: {$key} is held at bool, so reads false");
+                    self::assertArrayNotHasKey($key, $result->raw, "{$name}: {$key} must be absent from the answer");
+                    continue;
+                }
+                if (isset(self::HELD_OBJECTS[$key])) {
+                    $object = $result->{self::camel($key)};
+                    foreach (self::HELD_OBJECTS[$key] as $member) {
+                        self::assertSame('', $object->{self::camel($member)}, "{$name}: {$key}.{$member} reads ''");
+                    }
+                    foreach (get_object_vars($object) as $member => $value) {
+                        if (!in_array($member, self::HELD_OBJECTS[$key], true)) {
+                            self::assertNull($value, "{$name}: {$key}.{$member} is not served, so null");
+                        }
+                    }
                     self::assertArrayNotHasKey($key, $result->raw, "{$name}: {$key} must be absent from the answer");
                     continue;
                 }
@@ -597,7 +619,7 @@ final class ConformanceTest extends TestCase
     }
 
     /**
-     * A lookup and a database call, each with the path its refusal is served on.
+     * A lookup, an AS's, a domain's and a database call, each with the path its refusal is served on.
      *
      * @return array<string, array{string, \Closure(Client): mixed}>
      */
@@ -605,6 +627,8 @@ final class ConformanceTest extends TestCase
     {
         return [
             'a lookup' => ['/1.1.1.1', static fn (Client $c): mixed => $c->lookup('1.1.1.1')],
+            'an AS lookup' => ['/asn/15169', static fn (Client $c): mixed => $c->lookupAsn(15169)],
+            'a domain lookup' => ['/domain/example.com', static fn (Client $c): mixed => $c->lookupDomain('example.com')],
             'a database call' => [Stub::METADATA, static fn (Client $c): mixed => $c->database->metadata('bogon_ip_v1')],
         ];
     }
@@ -621,7 +645,7 @@ final class ConformanceTest extends TestCase
     }
 
     /**
-     * Routes answering every address with its own Unlimited answer.
+     * Routes answering every address with its own free answer.
      *
      * @param list<string> $ips
      * @return array<string, mixed>

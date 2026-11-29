@@ -157,7 +157,7 @@ final class MiddlewareTest extends TestCase
 
     public function testEnrichesWithoutBlockingWhenNoConditionIsConfigured(): void
     {
-        $stub = self::serving(self::answer('unlimited-answer'));
+        $stub = self::serving(self::answer('free-answer'));
         $core = self::core(new MwOptions(client: self::client($stub)));
         $lookup = $core->evaluate(new Req());
         self::assertNotNull($lookup);
@@ -170,13 +170,13 @@ final class MiddlewareTest extends TestCase
     public function testACountryConditionBlocksWithoutAKeyAndAnotherCountryPasses(): void
     {
         $blocking = self::core(new MwOptions(
-            client: self::client(self::serving(self::answer('unlimited-answer'))),
+            client: self::client(self::serving(self::answer('free-answer'))),
             blockCondition: ['location' => ['country' => ['DE', 'AT']]],
         ));
         self::assertTrue($blocking->evaluate(new Req())?->blocked);
 
         $passing = self::core(new MwOptions(
-            client: self::client(self::serving(self::answer('unlimited-answer'))),
+            client: self::client(self::serving(self::answer('free-answer'))),
             blockCondition: ['location' => ['country' => 'DE']],
         ));
         self::assertFalse($passing->evaluate(new Req())?->blocked);
@@ -196,31 +196,31 @@ final class MiddlewareTest extends TestCase
 
         self::assertTrue($core($bot, ['isBot' => true])->evaluate($visitor($bot))?->blocked);
         self::assertTrue($core($bot, ['bot' => ['verified' => true]])->evaluate($visitor($bot))?->blocked);
-        $unlimited = self::answer('unlimited-answer');
+        $free = self::answer('free-answer');
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessageMatches('/isBot, which your plan does not include/');
-        $core($unlimited, ['isBot' => true])->evaluate($visitor($unlimited));
+        $core($free, ['isBot' => true])->evaluate($visitor($free));
     }
 
-    // Unlimited leaves out the eight flags `Result` holds at false, so a condition on one is a
-    // plan gap though it reads false; the same flag served false on a paid answer is no gap.
+    // The free plan's answer leaves out the eight flags `Result` holds at false, so a condition on
+    // one is a plan gap though it reads false; the same flag served false on a paid answer is no gap.
     public function testAHeldFlagTheAnswerLeavesOutIsReportedAsAPlanGap(): void
     {
         $flags = [
             'isBot', 'isCarrier', 'isSatellite', 'isSsh', 'isSmtp', 'isWeb', 'isDnsResolver', 'isBittorrent',
         ];
-        $unlimited = self::answer('unlimited-answer');
+        $free = self::answer('free-answer');
         $paid = self::answer('paid-full-shape');
         foreach ($flags as $flag) {
             $warnings = [];
             $core = self::core(new MwOptions(
-                client: self::client(self::serving($unlimited)),
+                client: self::client(self::serving($free)),
                 blockCondition: [$flag => true],
                 onWarn: function (string $m) use (&$warnings): void {
                     $warnings[] = $m;
                 },
             ));
-            $lookup = $core->evaluate(new Req(ip: $unlimited->ip));
+            $lookup = $core->evaluate(new Req(ip: $free->ip));
             self::assertFalse($lookup?->result?->{$flag}, "{$flag} reads false");
             self::assertFalse($lookup->blocked, $flag);
             self::assertCount(1, $warnings, $flag);
@@ -239,23 +239,23 @@ final class MiddlewareTest extends TestCase
         }
     }
 
-    // Unlimited leaves out the AS's `type`, which `Asn` holds at '': a condition on it is a plan
-    // gap and never matches, and the same condition on a paid answer that serves it is no gap.
+    // The free plan's answer leaves out the AS's `type`, which `Asn` holds at '': a condition on it is
+    // a plan gap and never matches, and the same condition on a paid answer that serves it is no gap.
     public function testAnAsnTypeTheAnswerLeavesOutIsReportedAsAPlanGapAndNeverMatches(): void
     {
-        $unlimited = self::answer('unlimited-answer');
+        $free = self::answer('free-answer');
         $paid = self::answer('paid-full-shape');
         $condition = ['asn' => ['type' => ['hosting', 'business']]];
 
         $warnings = [];
         $core = self::core(new MwOptions(
-            client: self::client(self::serving($unlimited)),
+            client: self::client(self::serving($free)),
             blockCondition: $condition,
             onWarn: function (string $m) use (&$warnings): void {
                 $warnings[] = $m;
             },
         ));
-        $lookup = $core->evaluate(new Req(ip: $unlimited->ip));
+        $lookup = $core->evaluate(new Req(ip: $free->ip));
         self::assertSame('', $lookup?->result?->asn->type);
         self::assertFalse($lookup->blocked);
         self::assertCount(1, $warnings);
@@ -273,6 +273,59 @@ final class MiddlewareTest extends TestCase
         self::assertSame('hosting', $lookup?->result?->asn->type);
         self::assertTrue($lookup->blocked);
         self::assertSame([], $warnings);
+    }
+
+    // The free plan's answer leaves out `company` and `abuse`, which `Result` holds at an empty
+    // object: a term inside either is a plan gap reported by the OBJECT's name and never matches,
+    // and the same term on a paid answer that carries them is no gap.
+    public function testACompanyOrAbuseTheAnswerLeavesOutIsReportedByItsNameAndNeverMatches(): void
+    {
+        $free = self::answer('free-answer');
+        $paid = self::answer('paid-full-shape');
+        $conditions = [
+            'company' => ['company' => ['type' => 'hosting']],
+            'company name' => ['company' => ['name' => 'M247 LTD Vienna Infrastructure']],
+            'abuse' => ['abuse' => ['email' => 'abuse@m247.ro']],
+        ];
+        foreach ($conditions as $label => $condition) {
+            $object = (string) array_key_first($condition);
+            $warnings = [];
+            $core = self::core(new MwOptions(
+                client: self::client(self::serving($free)),
+                blockCondition: $condition,
+                onWarn: function (string $m) use (&$warnings): void {
+                    $warnings[] = $m;
+                },
+            ));
+            $lookup = $core->evaluate(new Req(ip: $free->ip));
+            self::assertNotNull($lookup?->result, $label);
+            self::assertFalse($lookup->blocked, $label);
+            self::assertSame('', $lookup->result->{$object}->{$object === 'abuse' ? 'email' : 'name'}, $label);
+            self::assertSame([$object], Condition::missingMembers($condition, $lookup->result), $label);
+            self::assertCount(1, $warnings, $label);
+            self::assertStringContainsString("blockCondition names {$object},", $warnings[0]);
+
+            $warnings = [];
+            $core = self::core(new MwOptions(
+                client: self::client(self::serving($paid)),
+                blockCondition: $condition,
+                onWarn: function (string $m) use (&$warnings): void {
+                    $warnings[] = $m;
+                },
+            ));
+            $lookup = $core->evaluate(new Req(ip: $paid->ip));
+            self::assertTrue($lookup?->blocked, "{$label}: served on a paid answer, it matches");
+            self::assertSame([], $warnings, $label);
+        }
+
+        $strict = self::core(new MwOptions(
+            client: self::client(self::serving($free)),
+            blockCondition: ['company' => ['type' => 'hosting']],
+            onMissingField: 'throw',
+        ));
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessageMatches('/company, which your plan does not include/');
+        $strict->evaluate(new Req(ip: $free->ip));
     }
 
     public function testSkipClaimsTheRequest(): void
@@ -346,7 +399,7 @@ final class MiddlewareTest extends TestCase
 
     public function testAMissingMemberWarnsOnceOrThrowsOnRequest(): void
     {
-        $free = self::client(self::serving(self::answer('unlimited-answer')));
+        $free = self::client(self::serving(self::answer('free-answer')));
         $warnings = [];
         $warned = self::core(new MwOptions(
             client: $free,
@@ -370,14 +423,14 @@ final class MiddlewareTest extends TestCase
         $strict->evaluate(new Req());
     }
 
-    // location is on every plan and its city is not, so a city condition on Unlimited
+    // location is on every plan and its city is not, so a city condition on the free plan
     // can never fire: it is reported by its path, not passed over because location
     // itself was served.
     public function testAPaidMemberInsideAnObjectEveryPlanGetsIsWarnedAboutByItsPath(): void
     {
         $warnings = [];
         $core = self::core(new MwOptions(
-            client: self::client(self::serving(self::answer('unlimited-answer'))),
+            client: self::client(self::serving(self::answer('free-answer'))),
             blockCondition: ['location' => ['city' => 'Vienna']],
             onWarn: function (string $m) use (&$warnings): void {
                 $warnings[] = $m;

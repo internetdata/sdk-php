@@ -19,7 +19,7 @@ final class EntitlementPlan
          */
         public readonly string $tier,
         /**
-         * The plan's name as the site and console show it: `Unlimited` for the free plan. Show
+         * The plan's name as the site and console show it: `Free` for the free plan. Show
          * this, and compare against `key`, which is never renamed.
          */
         public readonly string $name = '',

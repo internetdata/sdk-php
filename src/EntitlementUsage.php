@@ -25,11 +25,11 @@ final class EntitlementUsage
          */
         public readonly ?int $hardLimit,
         /**
-         * When the current allowance period began. On the free plan, when its trial
-         * began, or now before a first lookup starts it.
+         * When the current allowance period began. On the free plan, the start of the
+         * UTC day.
          */
         public readonly DateTimeImmutable $windowStart,
-        /** When the allowance next resets. On the free plan, when its trial ends, which it does once. */
+        /** When the allowance next resets. On the free plan, the start of the next UTC day. */
         public readonly DateTimeImmutable $windowEnd,
     ) {
     }
