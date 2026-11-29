@@ -2,6 +2,19 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 3.0.0 - 2026-11-29
+
+### Breaking changes
+
+- Raise quota_exceeded on an answer with cap_reached true, never retried ([`fb7ce8c`](https://github.com/internetdata/sdk-php/commit/fb7ce8cafd7f2ef8ca8b98ca602164cbdd4f939e))
+- Remove trialExpired from every answer, the 60-second cap keys on capReached alone ([`41bf184`](https://github.com/internetdata/sdk-php/commit/41bf1841bf147be0fb33974d23ffff6de45ca314))
+- Read every member an answer leaves out as null: the eight flags, the AS's type, company and abuse ([`0113d80`](https://github.com/internetdata/sdk-php/commit/0113d80b9c8ccf712f4ec5419cec05f7b887f1d3))
+- Middleware: a capped lookup fails open with nothing attached and logs an error once a minute ([`25dc88d`](https://github.com/internetdata/sdk-php/commit/25dc88d2844282abbbbfbdfb82d249925fb1b67d))
+
+### Features
+
+- Spec 2026.11.29: every answer to a key carries cap_reached, trial_expired is gone ([`22b068b`](https://github.com/internetdata/sdk-php/commit/22b068bd02bb13138e41803b1c778bdfb33e7a5f))
+
 ## 2.21.0 - 2026-11-29
 
 ### Fixes
