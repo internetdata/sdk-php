@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace InternetData\Tests;
 
+use InternetData\CapReachedException;
 use InternetData\Client;
 use InternetData\Options;
 use PHPUnit\Framework\TestCase;
@@ -54,13 +55,15 @@ final class LiveTest extends TestCase
         }
         $client = new Client(new Options(apiKey: $key));
 
-        $result = $client->lookup('1.1.1.1');
-
-        // A free key past its organization's full answers for the day answers the basics, and says so.
-        if ($result->trialExpired === true) {
-            self::assertNull($result->isHosting);
+        // A free key past its organization's full answers for the day raises, with the basics.
+        try {
+            $result = $client->lookup('1.1.1.1');
+        } catch (CapReachedException $e) {
+            self::assertTrue($e->result->capReached);
+            self::assertNull($e->result->isHosting);
             return;
         }
+        self::assertFalse($result->capReached);
         self::assertTrue($result->isHosting);
         self::assertNotNull($result->hosting);
     }

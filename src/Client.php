@@ -169,7 +169,7 @@ final class Client
         return $this->transport->sendAsync(
             $request, $options['retries'] ?? null, CallOptions::timeout($options),
             read: self::asnResult(...),
-        )->wait();
+        )->then(self::uncapped(...))->wait();
     }
 
     /**
@@ -188,7 +188,7 @@ final class Client
         return $this->transport->sendAsync(
             $request, $options['retries'] ?? null, CallOptions::timeout($options),
             read: self::domainResult(...),
-        )->wait();
+        )->then(self::uncapped(...))->wait();
     }
 
     /**
@@ -214,7 +214,7 @@ final class Client
         return $this->transport->sendAsync(
             $request, $options['retries'] ?? null, CallOptions::timeout($options),
             read: self::result(...),
-        )->wait();
+        )->then(self::uncapped(...))->wait();
     }
 
     /**
@@ -348,7 +348,10 @@ final class Client
         // a caller iterating the result should see what they passed in.
         $ordered = [];
         foreach ($asked as $i => $ip) {
-            $ordered[$ip] = $answers[$keys[$i]];
+            $answer = $answers[$keys[$i]];
+            $ordered[$ip] = $answer instanceof Result && $answer->capReached === true
+                ? new CapReachedException($answer)
+                : $answer;
         }
         return $ordered;
     }
@@ -430,7 +433,7 @@ final class Client
         $key = self::cacheKey($ip, $agent);
         $hit = $this->cache?->get($key);
         if ($hit !== null) {
-            return Create::promiseFor($hit);
+            return Create::promiseFor($hit)->then(self::uncapped(...));
         }
         $request = self::withUserAgent($this->lookupApi->lookupIpRequest($ip), $agent);
         return $this->transport->sendAsync(
@@ -439,9 +442,27 @@ final class Client
         )->then(
             function (Result $result) use ($key): Result {
                 $this->cache?->set($key, $result);
-                return $result;
+                return self::uncapped($result);
             },
         );
+    }
+
+    /**
+     * The answer, unless it says the organization's lookups with every field are used up, which
+     * the call raises as `CapReachedException`. A capped answer is cached before it is raised, and
+     * raised again by every hit.
+     *
+     * @template T of Result|AsnResult|DomainResult
+     * @param T $answer
+     * @return T
+     * @throws CapReachedException<T>
+     */
+    private static function uncapped(Result|AsnResult|DomainResult $answer): Result|AsnResult|DomainResult
+    {
+        if ($answer->capReached === true) {
+            throw new CapReachedException($answer);
+        }
+        return $answer;
     }
 
     /**
