@@ -6,6 +6,7 @@ namespace InternetData\Middleware;
 
 use Psr\SimpleCache\CacheInterface;
 use InternetData\Bogon;
+use InternetData\CapReachedException;
 use InternetData\Client;
 use InternetData\ErrorKind;
 use InternetData\InternetDataException;
@@ -31,6 +32,10 @@ final class Core
     private const AGENTS_KEY = 'internetdata.agents.';
     private const AGENTS_MAX_ADDRESSES = 10_000;
     private const AGENTS_MAX_BYTES = 4_000_000;
+    /** How often a capped lookup is logged, in seconds. */
+    private const CAPPED_LOG_SECONDS = 60;
+    /** The key of the last capped lookup's log in the client's PSR-16 store. */
+    private const CAPPED_KEY = 'internetdata.capped';
 
     private readonly Client $client;
     /** @var callable(mixed): ?string */
@@ -46,6 +51,8 @@ final class Core
      */
     private array $agents = [];
     private int $agentBytes = 0;
+    /** When a capped lookup was last logged, as `microtime(true)` reads, or null. */
+    private ?float $cappedLoggedAt = null;
 
     /** @param callable(mixed): ?string $defaultIpSelector */
     public function __construct(
@@ -73,7 +80,8 @@ final class Core
      * Classify one request. Answers null when `skip` claimed it.
      *
      * A failed LOOKUP is not thrown: it lands on `Lookup::$error` and the request is
-     * let through. What CAN throw is a misconfiguration - a condition naming a member
+     * let through. A capped one, `quota_exceeded` with its answer, is a failed lookup too:
+     * nothing is attached, and it is logged as an error once a minute. What CAN throw is a misconfiguration - a condition naming a member
      * the plan does not serve, with `onMissingField` set to throw.
      *
      * @param ?string $userAgent The request's own `User-Agent` header, sent with the
@@ -114,6 +122,9 @@ final class Core
         try {
             $result = $this->client->lookup($ip, $agent === '' ? [] : ['userAgent' => $agent]);
         } catch (InternetDataException $error) {
+            if ($error instanceof CapReachedException) {
+                $this->reportCapped();
+            }
             return new Lookup(blocked: $this->options->failClosed, ip: $ip, error: $error);
         }
         // A bogon is answered locally, so it judges no agent and is no plan gap.
@@ -256,6 +267,38 @@ final class Core
     private static function weigh(array $agents): int
     {
         return array_sum(array_map('strlen', $agents)) ?: 1;
+    }
+
+    /**
+     * Logs a capped lookup as an error, naming `quota_exceeded`, at most once a minute: a site
+     * that fails open on it hears of it nowhere else. Where the client has a PSR-16 store the
+     * minute is shared by every instance of this core, since under PHP-FPM one lives for a request.
+     */
+    private function reportCapped(): void
+    {
+        $now = microtime(true);
+        if ($this->cappedLoggedAt !== null && $now - $this->cappedLoggedAt < self::CAPPED_LOG_SECONDS) {
+            return;
+        }
+        $this->cappedLoggedAt = $now;
+        $store = $this->client->cacheStore();
+        if ($store !== null) {
+            try {
+                if ($store->has(self::CAPPED_KEY)) {
+                    return;
+                }
+                $store->set(self::CAPPED_KEY, true, self::CAPPED_LOG_SECONDS);
+            } catch (\Throwable) {
+                // A store that fails is no reason to fail the request: this instance's minute stands in.
+            }
+        }
+        $message = "a lookup failed with quota_exceeded: this organization's lookups with every field are "
+            . 'used up and the answer has the basics, so nothing is attached to the request';
+        if ($this->options->onError !== null) {
+            ($this->options->onError)($message);
+            return;
+        }
+        error_log("[internetdata] error: {$message}");
     }
 
     // A served answer without `user_agent` judged nothing, so allowBots can let no

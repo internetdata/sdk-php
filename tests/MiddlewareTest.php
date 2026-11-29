@@ -8,6 +8,7 @@ use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Psr7\Response;
+use InternetData\CapReachedException;
 use InternetData\Client;
 use InternetData\ErrorKind;
 use InternetData\InternetDataException;
@@ -65,6 +66,18 @@ final class MiddlewareTest extends TestCase
             }
         }
         self::fail("the corpus has no lookup case {$name}");
+    }
+
+    /** The corpus's `middleware.capped` body, decoded with objects so a detail served as `{}` stays one. */
+    private static function cappedBody(): object
+    {
+        $data = json_decode(
+            (string) file_get_contents(__DIR__ . '/../testdata/testdata.json'),
+            false,
+            512,
+            JSON_THROW_ON_ERROR
+        );
+        return $data->middleware->capped->body;
     }
 
     /** Turn the corpus's wire names into this SDK's idiom, at every depth. */
@@ -202,9 +215,9 @@ final class MiddlewareTest extends TestCase
         $core($free, ['isBot' => true])->evaluate($visitor($free));
     }
 
-    // The free plan's answer leaves out the eight flags `Result` holds at false, so a condition on
-    // one is a plan gap though it reads false; the same flag served false on a paid answer is no gap.
-    public function testAHeldFlagTheAnswerLeavesOutIsReportedAsAPlanGap(): void
+    // The free plan's answer leaves out the eight flags, which read null, so a condition on one is a
+    // plan gap; the same flag served false on a paid answer is no gap.
+    public function testAFlagTheAnswerLeavesOutIsReportedAsAPlanGap(): void
     {
         $flags = [
             'isBot', 'isCarrier', 'isSatellite', 'isSsh', 'isSmtp', 'isWeb', 'isDnsResolver', 'isBittorrent',
@@ -221,7 +234,7 @@ final class MiddlewareTest extends TestCase
                 },
             ));
             $lookup = $core->evaluate(new Req(ip: $free->ip));
-            self::assertFalse($lookup?->result?->{$flag}, "{$flag} reads false");
+            self::assertNull($lookup?->result?->{$flag}, "{$flag} reads null");
             self::assertFalse($lookup->blocked, $flag);
             self::assertCount(1, $warnings, $flag);
             self::assertStringContainsString("blockCondition names {$flag},", $warnings[0]);
@@ -239,8 +252,8 @@ final class MiddlewareTest extends TestCase
         }
     }
 
-    // The free plan's answer leaves out the AS's `type`, which `Asn` holds at '': a condition on it is
-    // a plan gap and never matches, and the same condition on a paid answer that serves it is no gap.
+    // The free plan's answer leaves out the AS's `type`, which reads null: a condition on it is a plan
+    // gap and never matches, and the same condition on a paid answer that serves it is no gap.
     public function testAnAsnTypeTheAnswerLeavesOutIsReportedAsAPlanGapAndNeverMatches(): void
     {
         $free = self::answer('free-answer');
@@ -256,7 +269,7 @@ final class MiddlewareTest extends TestCase
             },
         ));
         $lookup = $core->evaluate(new Req(ip: $free->ip));
-        self::assertSame('', $lookup?->result?->asn->type);
+        self::assertNull($lookup?->result?->asn->type);
         self::assertFalse($lookup->blocked);
         self::assertCount(1, $warnings);
         self::assertStringContainsString('blockCondition names asn.type,', $warnings[0]);
@@ -275,9 +288,9 @@ final class MiddlewareTest extends TestCase
         self::assertSame([], $warnings);
     }
 
-    // The free plan's answer leaves out `company` and `abuse`, which `Result` holds at an empty
-    // object: a term inside either is a plan gap reported by the OBJECT's name and never matches,
-    // and the same term on a paid answer that carries them is no gap.
+    // The free plan's answer leaves out `company` and `abuse`, which read null: a term inside either
+    // is a plan gap reported by the OBJECT's name and never matches, and the same term on a paid
+    // answer that carries them is no gap.
     public function testACompanyOrAbuseTheAnswerLeavesOutIsReportedByItsNameAndNeverMatches(): void
     {
         $free = self::answer('free-answer');
@@ -300,7 +313,7 @@ final class MiddlewareTest extends TestCase
             $lookup = $core->evaluate(new Req(ip: $free->ip));
             self::assertNotNull($lookup?->result, $label);
             self::assertFalse($lookup->blocked, $label);
-            self::assertSame('', $lookup->result->{$object}->{$object === 'abuse' ? 'email' : 'name'}, $label);
+            self::assertNull($lookup->result->{$object}, $label);
             self::assertSame([$object], Condition::missingMembers($condition, $lookup->result), $label);
             self::assertCount(1, $warnings, $label);
             self::assertStringContainsString("blockCondition names {$object},", $warnings[0]);
@@ -374,6 +387,113 @@ final class MiddlewareTest extends TestCase
         $lookup = $core->evaluate(new Req());
         self::assertFalse($lookup?->blocked);
         self::assertSame(ErrorKind::RateLimited, $lookup?->error?->kind);
+    }
+
+    // The corpus's `capped` case: a capped lookup is a failed one, so it attaches nothing, fails open
+    // (or refuses under failClosed), and is logged as an error naming quota_exceeded once a minute
+    // however many requests it fails.
+    public function testACappedLookupFailsOpenAttachesNothingAndLogsAnErrorOncePerMinute(): void
+    {
+        $capped = self::corpus()['middleware']['capped'];
+        self::assertSame(
+            [false, 'next', 'refuse', ['level' => 'error', 'names' => 'quota_exceeded', 'atMostPerSeconds' => 60]],
+            [
+                $capped['expect']['attached'], $capped['expect']['failOpen'], $capped['expect']['failClosed'],
+                $capped['expect']['log'],
+            ],
+            'the corpus says what this test asserts',
+        );
+        $body = self::cappedBody();
+        $stub = self::serving($body);
+        $logged = [];
+        $warned = [];
+        $core = self::core(new MwOptions(
+            client: new Client(new Options(cache: false, retries: 0, httpClient: $stub->client)),
+            blockCondition: ['location' => ['country' => 'AT']],
+            onWarn: function (string $m) use (&$warned): void {
+                $warned[] = $m;
+            },
+            onError: function (string $m) use (&$logged): void {
+                $logged[] = $m;
+            },
+        ));
+
+        for ($i = 0; $i < 5; $i++) {
+            $lookup = $core->evaluate(new Req());
+            self::assertNotNull($lookup);
+            self::assertFalse($lookup->blocked, 'fails open: the request goes on');
+            self::assertNull($lookup->result, 'nothing is attached');
+            self::assertInstanceOf(CapReachedException::class, $lookup->error);
+            self::assertSame(ErrorKind::QuotaExceeded, $lookup->error->kind);
+            self::assertTrue($lookup->error->result->capReached);
+        }
+        self::assertCount(5, $stub->calls, 'each request looked up, nothing cached');
+        self::assertCount(1, $logged, 'one error a minute, however many requests fail open');
+        self::assertStringContainsString('quota_exceeded', $logged[0]);
+        self::assertSame([], $warned, 'an error, never a warning');
+
+        // A minute on, the next failure is logged again.
+        (new \ReflectionProperty(Core::class, 'cappedLoggedAt'))->setValue($core, microtime(true) - 61);
+        $core->evaluate(new Req());
+        self::assertCount(2, $logged);
+
+        $closed = self::core(new MwOptions(
+            client: new Client(new Options(cache: false, retries: 0, httpClient: $stub->client)),
+            blockCondition: ['location' => ['country' => 'AT']],
+            failClosed: true,
+            onError: function (string $m) use (&$logged): void {
+                $logged[] = $m;
+            },
+        ));
+        $refused = $closed->evaluate(new Req());
+        self::assertTrue($refused?->blocked, 'failClosed refuses a capped lookup');
+        self::assertNull($refused->result);
+        self::assertCount(3, $logged, 'the second middleware keeps its own minute');
+    }
+
+    public function testACappedLookupIsLoggedOncePerMinuteAcrossInstancesSharingAStore(): void
+    {
+        $store = new ArrayStore();
+        $body = self::cappedBody();
+        $logged = [];
+        foreach ([1, 2, 3] as $_) {
+            // PHP-FPM builds the core afresh for every request.
+            $core = self::core(new MwOptions(
+                client: new Client(new Options(
+                    cacheStore: $store, retries: 0, httpClient: self::serving($body)->client,
+                )),
+                onError: function (string $m) use (&$logged): void {
+                    $logged[] = $m;
+                },
+            ));
+            $core->evaluate(new Req());
+        }
+        self::assertCount(1, $logged);
+    }
+
+    // A term of `''` never matches an absent member: an answer without a company or an AS type reads
+    // them null, so `company.name: ''` and `asn.type: ''` are plan gaps, never matches. Before 3.0.0 the
+    // absent company read as an object whose name was `''`, and the term matched it.
+    public function testAnEmptyStringTermNeverMatchesAMemberTheAnswerLeavesOut(): void
+    {
+        $free = self::client(self::serving(self::answer('free-answer')))->lookup(self::PUBLIC_IP);
+        self::assertNull($free->company);
+        foreach ([
+            'company.name' => ['company' => ['name' => '']],
+            'abuse.email' => ['abuse' => ['email' => '']],
+            'asn.type' => ['asn' => ['type' => '']],
+        ] as $label => $condition) {
+            self::assertFalse(Condition::matches($condition, $free), $label);
+            self::assertSame([(string) array_key_first($condition) . ($label === 'asn.type' ? '.type' : '')],
+                Condition::missingMembers($condition, $free), $label);
+        }
+
+        // Served as an empty string, the member is present and the term matches it.
+        $served = self::answer('paid-full-shape');
+        $served->company->name = '';
+        $paid = self::client(self::serving($served))->lookup($served->ip);
+        self::assertTrue(Condition::matches(['company' => ['name' => '']], $paid));
+        self::assertSame([], Condition::missingMembers(['company' => ['name' => '']], $paid));
     }
 
     public function testAPrivateClientAddressWarnsOnceAndNeverReachesTheNetwork(): void
