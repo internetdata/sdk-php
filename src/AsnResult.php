@@ -55,12 +55,6 @@ final class AsnResult
          */
         public readonly ?array $prefixes = null,
         /**
-         * On every answer to a key on the free plan, and on no other: `false` while the
-         * organization's lookups of the UTC day answer every field, `true` once those are used up
-         * and the answer has the basics.
-         */
-        public readonly ?bool $trialExpired = null,
-        /**
          * The response exactly as it came off the wire, with its original names.
          *
          * @var array<string, mixed>
@@ -103,9 +97,9 @@ final class AsnResult
         /** How many registered domains it hosts, and the 10 most popular. On a paid plan or a free key's full answers. */
         public readonly ?AsnHostedDomains $hostedDomains = null,
         /**
-         * On every answer to a key on a paid plan, and on no other: `false` while the answer has
-         * every field, `true` once its organization's overage cap is reached and the answer has
-         * the basics. Lookups answered past the cap are not billed.
+         * On every answer to a key: `false` while the answer has every field, `true` once its
+         * organization's allowance is used up and the answer has the basics. A lookup with it true
+         * raises `CapReachedException`, which carries this result.
          */
         public readonly ?bool $capReached = null,
     ) {
@@ -141,7 +135,6 @@ final class AsnResult
             prefixes: $w->getPrefixes() === null
                 ? null
                 : array_map(AsnPrefix::fromWire(...), array_values($w->getPrefixes())),
-            trialExpired: $w->getTrialExpired(),
             capReached: $w->getCapReached(),
             raw: $raw,
             rank: $w->getRank(),

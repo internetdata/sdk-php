@@ -43,21 +43,15 @@ final class DomainResult
         /** Disposable Domain's row, empty when `isDisposable` is false. On a paid plan or a free key's full answers. */
         public readonly ?DisposableDetail $disposable = null,
         /**
-         * On every answer to a key on the free plan, and on no other: `false` while the
-         * organization's lookups of the UTC day answer every field, `true` once those are used up
-         * and the answer has the basics.
-         */
-        public readonly ?bool $trialExpired = null,
-        /**
          * The response exactly as it came off the wire, with its original names.
          *
          * @var array<string, mixed>
          */
         public readonly array $raw = [],
         /**
-         * On every answer to a key on a paid plan, and on no other: `false` while the answer has
-         * every field, `true` once its organization's overage cap is reached and the answer has
-         * the basics. Lookups answered past the cap are not billed.
+         * On every answer to a key: `false` while the answer has every field, `true` once its
+         * organization's allowance is used up and the answer has the basics. A lookup with it true
+         * raises `CapReachedException`, which carries this result.
          */
         public readonly ?bool $capReached = null,
         /**
@@ -102,7 +96,6 @@ final class DomainResult
             dns: $w->getDns() === null ? null : DomainDns::fromWire($w->getDns()),
             ipRanges: $w->getIpRanges() === null ? null : DomainIpRanges::fromWire($w->getIpRanges()),
             disposable: $w->getDisposable() === null ? null : DisposableDetail::fromWire($w->getDisposable()),
-            trialExpired: $w->getTrialExpired(),
             capReached: $w->getCapReached(),
             raw: $raw,
             hosting: $w->getHosting() === null ? null : array_map(DomainHost::fromWire(...), array_values($w->getHosting())),
