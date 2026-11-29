@@ -17,7 +17,7 @@ Requires PHP 8.2 or newer. Everything is typed, and the fields a plan leaves out
 
 ## Usage
 
-**No API key needed to start.** Unlimited, the free plan, answers the Tor, relay and anycast flags, `location`, `asn`, `company`, `hostname` and the abuse email, with no daily or monthly cap, with a key or without one.
+**No API key needed to try it.** A lookup without a key answers the basics: the Tor, relay and anycast flags, `location`, `asn` and `hostname`. The address's `company` and its `abuse` contact are not among them: they come with a free key's full answers or a paid plan, and read empty without one. A free key answers every field on its organization's first lookups each UTC day, then the basics.
 
 ```php
 use InternetData\Client;
@@ -27,12 +27,11 @@ $client = new Client();
 $result = $client->lookup('146.70.116.130');
 echo $result->location->country;   // AT
 echo $result->asn->name;           // M247 Europe SRL
-echo $result->company->name;       // who uses the address
 ```
 
 ### With an API key
 
-A paid plan answers every field: the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags as well, the detail behind each flag, the AS's type, the city, both Whois records and how many domains an address hosts. Its quotas differ only in how many lookups they include, and a free account tries every field. Create a key in the [console](https://app.internetdata.io), then pass it in:
+A paid plan answers every field: the address's company and abuse contact, the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags as well, the detail behind each flag, the AS's type, the city, both Whois records and how many domains an address hosts. Its quotas differ only in how many lookups they include, and a free key answers every field on its organization's first lookups each UTC day, then the basics. Create a key in the [console](https://app.internetdata.io), then pass it in:
 
 ```php
 use InternetData\Client;
@@ -41,6 +40,8 @@ use InternetData\Options;
 $client = new Client(new Options(apiKey: getenv('INTERNETDATA_API_KEY') ?: null));
 
 $result = $client->lookup('146.70.116.130');
+$result->company->name;        // 'M247 LTD Vienna Infrastructure', on a paid plan
+$result->abuse->email;         // 'abuse@m247.ro', on a paid plan
 $result->isVpn;                // true, on a paid plan
 $result->vpn->providerName;    // 'Mullvad', on a paid plan
 $result->location->city;       // 'Vienna', on a paid plan
@@ -80,7 +81,7 @@ Same answer `lookup` would give for that address, and the same cost against your
 ```php
 $acct = $client->myEntitlement();
 echo $acct->plan->key;          // the plan your organization is on
-echo $acct->plan->name;         // its name to show, "Unlimited" on free
+echo $acct->plan->name;         // its name to show, "Free" on free
 echo $acct->usage->requests;    // 580
 echo $acct->usage->windowEnd->format('c');   // when the allowance resets
 ```
@@ -115,7 +116,7 @@ $results = $client->lookupBatch($manyIps, ['concurrency' => 4, 'retries' => 4, '
 
 ### Is that crawler really who it says?
 
-Pass the `User-Agent` of the request you are deciding on, and with every field (a paid plan, or a free account's trial) the answer says whose bot it names and whether this address bears that out: `verified`, `spoofed`, `unverifiable` or `not_bot`. An Unlimited answer never carries it, and `userAgent` is then null. A batch takes one agent per address, keyed as you pass the address:
+Pass the `User-Agent` of the request you are deciding on, and with every field (a paid plan, or a free key's full answers) the answer says whose bot it names and whether this address bears that out: `verified`, `spoofed`, `unverifiable` or `not_bot`. An answer with the basics never carries it, and `userAgent` is then null. A batch takes one agent per address, keyed as you pass the address:
 
 ```php
 $result = $client->lookup('66.249.66.1', ['userAgent' => $_SERVER['HTTP_USER_AGENT'] ?? '']);
@@ -149,7 +150,7 @@ $client = new Client(new Options(cacheMaxSize: 50_000, cacheTtlSeconds: 6 * 60 *
 $clientNoCache = new Client(new Options(cache: false));
 ```
 
-An answer with `trialExpired` or `capReached` true is cached for a minute at most, in memory and in a `cacheStore`, so a renewed trial or a raised cap reaches you within a minute.
+An answer with `trialExpired` or `capReached` true is cached for a minute at most, in memory and in a `cacheStore`, so the next day's full answers or a raised cap reach you within a minute.
 
 The cache lives on the client instance, so how much it buys you depends on how long that instance lives. A worker, a queue consumer or a long-running server gets the full benefit. Under PHP-FPM or mod_php the client is built for every request, so give it a PSR-16 cache that outlives the request, such as your framework's:
 
@@ -200,7 +201,7 @@ try {
 
 `kind` is one of `bad_request`, `unauthorized`, `forbidden`, `rate_limited`, `quota_exceeded`, `server_error` or `network`. The message is the API's own, and a database call's is its result code, so a refusal says which refusal it was: `NOT_LICENSED` and `LICENSE_EXPIRED` are both a `forbidden`, and only one of them is fixed by renewing.
 
-Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; but a 429 without `Retry-After` is `quota_exceeded`, which the library never retries. The API itself always sends `Retry-After` with a 429, so that one comes from something in between, such as a proxy; a paid key past its overage cap gets `capReached` instead. The database API has no quota, so you won't see `quota_exceeded` from it.
+Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; but a 429 without `Retry-After` is `quota_exceeded`, which the library never retries. A lookup without a key gets one once its address's lookups for the UTC day are used, with the message that a free key answers past it, and so can a proxy in between; a paid key past its overage cap gets `capReached` instead. The database API has no quota, so you won't see `quota_exceeded` from it.
 
 ### Timeouts and retries
 
@@ -358,15 +359,16 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-Unlimited leaves out the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags, the detail behind each flag but Tor's and relay's, the AS's type, the city, both Whois records and the hosted domains; a free-plan key's answer carries `trialExpired`, true once its trial is spent. A paid key's carries `capReached`, true once its organization's overage cap is reached, when the answer has Unlimited's fields and isn't billed. A field your key does not include is `null`, which is not the same answer as `false`: `null` means "not in your plan", `false` means "checked, and no". The exceptions are eight flags typed as a plain `bool`, `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent`, and `asn->type`, a plain `string`: an Unlimited answer leaves them out and they read `false` and `''`, so tell the two apart with `array_key_exists('is_carrier', $result->raw)` and `array_key_exists('type', $result->raw['asn'])`.
+The basics leave out the address's company and abuse contact, the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags, the detail behind each flag but Tor's and relay's, the AS's type, the city, both Whois records and the hosted domains; a free key's answer carries `trialExpired`, true once its organization's full answers for the UTC day are used and the answer has the basics. A paid key's carries `capReached`, true once its organization's overage cap is reached, when the answer has the basics and isn't billed. A field your key does not include is `null`, which is not the same answer as `false`: `null` means "not in your plan", `false` means "checked, and no". The exceptions are eight flags typed as a plain `bool`, `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent`, `asn->type`, a plain `string`, and `company` and `abuse`, plain objects: an answer with the basics leaves them out and the flags read `false`, the type `''`, and `company` and `abuse` an object whose `name` and `domain`, or `email`, are `''`. Tell the two apart with `array_key_exists('is_carrier', $result->raw)`, `array_key_exists('type', $result->raw['asn'])` and `array_key_exists('company', $result->raw)`.
 
 ```php
 $result->isVpn ?? false;          // when you only want the flag
-$result->isVpn === null;          // on Unlimited: not in your plan
-array_key_exists('is_carrier', $result->raw); // false on Unlimited, where isCarrier reads false
-array_key_exists('type', $result->raw['asn']); // false on Unlimited, where asn->type reads ''
-$result->location->city;          // null on Unlimited, never ''
-$result->trialExpired === true;   // a free-plan key's trial is spent
+$result->isVpn === null;          // with the basics: not in your plan
+array_key_exists('is_carrier', $result->raw); // false with the basics, where isCarrier reads false
+array_key_exists('type', $result->raw['asn']); // false with the basics, where asn->type reads ''
+array_key_exists('company', $result->raw);     // false with the basics, where company->name reads ''
+$result->location->city;          // null with the basics, never ''
+$result->trialExpired === true;   // a free key's full answers for the day are used
 $result->capReached === true;     // a paid key is past its overage cap
 ```
 
