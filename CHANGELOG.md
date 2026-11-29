@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 2.21.0 - 2026-11-29
+
+### Fixes
+
+- Read an answer without the address's company and abuse contact ([`53ff421`](https://github.com/internetdata/sdk-php/commit/53ff4215a4353626f12689eb9df28460fd97c592))
+- README: what a lookup without a key answers ([`1fbc129`](https://github.com/internetdata/sdk-php/commit/1fbc12932217d375496c0db3a9ae2decb7d2db4d))
+
 ## 2.20.0 - 2026-11-28
 
 ### Features
