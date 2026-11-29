@@ -17,7 +17,7 @@ Requires PHP 8.2 or newer. Everything is typed, and the fields a plan leaves out
 
 ## Usage
 
-**No API key needed to try it.** A lookup without a key answers the basics: the Tor, relay and anycast flags, `location`, `asn` and `hostname`. The address's `company` and its `abuse` contact are not among them: they come with a free key's full answers or a paid plan, and read empty without one. A free key answers every field on its organization's first lookups each UTC day, then the basics.
+**No API key needed to try it.** A lookup without a key answers the basics: the Tor, relay and anycast flags, `location`, `asn` and `hostname`. The address's `company` and its `abuse` contact are not among them: they come with a free key's full answers or a paid plan, and read `null` without one. A free key answers every field on its organization's first lookups each UTC day, then a lookup raises `CapReachedException`, [below](#a-capped-answer-raises).
 
 ```php
 use InternetData\Client;
@@ -31,7 +31,7 @@ echo $result->asn->name;           // M247 Europe SRL
 
 ### With an API key
 
-A paid plan answers every field: the address's company and abuse contact, the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags as well, the detail behind each flag, the AS's type, the city, both Whois records and how many domains an address hosts. Its quotas differ only in how many lookups they include, and a free key answers every field on its organization's first lookups each UTC day, then the basics. Create a key in the [console](https://app.internetdata.io), then pass it in:
+A paid plan answers every field: the address's company and abuse contact, the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags as well, the detail behind each flag, the AS's type, the city, both Whois records and how many domains an address hosts. Its quotas differ only in how many lookups they include, and a free key answers every field on its organization's first lookups each UTC day, then a lookup raises `CapReachedException` with the basics. Create a key in the [console](https://app.internetdata.io), then pass it in:
 
 ```php
 use InternetData\Client;
@@ -40,8 +40,8 @@ use InternetData\Options;
 $client = new Client(new Options(apiKey: getenv('INTERNETDATA_API_KEY') ?: null));
 
 $result = $client->lookup('146.70.116.130');
-$result->company->name;        // 'M247 LTD Vienna Infrastructure', on a paid plan
-$result->abuse->email;         // 'abuse@m247.ro', on a paid plan
+$result->company?->name;       // 'M247 LTD Vienna Infrastructure', on a paid plan
+$result->abuse?->email;        // 'abuse@m247.ro', on a paid plan
 $result->isVpn;                // true, on a paid plan
 $result->vpn->providerName;    // 'Mullvad', on a paid plan
 $result->location->city;       // 'Vienna', on a paid plan
@@ -106,7 +106,7 @@ foreach ($results as $ip => $result) {
 }
 ```
 
-Results are keyed by address, in the order you first listed each one, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own.
+Results are keyed by address, in the order you first listed each one, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own. An address whose answer is capped carries a `CapReachedException`, with its `result`, [below](#a-capped-answer-raises).
 
 There's no limit on how many addresses you pass. How many chunks are in flight at once, how many times a failed chunk is retried, and how long each attempt may take are configurable per call:
 
@@ -150,7 +150,7 @@ $client = new Client(new Options(cacheMaxSize: 50_000, cacheTtlSeconds: 6 * 60 *
 $clientNoCache = new Client(new Options(cache: false));
 ```
 
-An answer with `trialExpired` or `capReached` true is cached for a minute at most, in memory and in a `cacheStore`, so the next day's full answers or a raised cap reach you within a minute.
+A capped answer is cached for a minute at most, in memory and in a `cacheStore`, so the next day's full answers or a raised cap reach you within a minute. It is cached all the same, and every hit raises again, so a busy capped address costs one request a minute.
 
 The cache lives on the client instance, so how much it buys you depends on how long that instance lives. A worker, a queue consumer or a long-running server gets the full benefit. Under PHP-FPM or mod_php the client is built for every request, so give it a PSR-16 cache that outlives the request, such as your framework's:
 
@@ -201,7 +201,27 @@ try {
 
 `kind` is one of `bad_request`, `unauthorized`, `forbidden`, `rate_limited`, `quota_exceeded`, `server_error` or `network`. The message is the API's own, and a database call's is its result code, so a refusal says which refusal it was: `NOT_LICENSED` and `LICENSE_EXPIRED` are both a `forbidden`, and only one of them is fixed by renewing.
 
-Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; but a 429 without `Retry-After` is `quota_exceeded`, which the library never retries. A lookup without a key gets one once its address's lookups for the UTC day are used, with the message that a free key answers past it, and so can a proxy in between; a paid key past its overage cap gets `capReached` instead. The database API has no quota, so you won't see `quota_exceeded` from it.
+Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; but a 429 without `Retry-After` is `quota_exceeded`, which the library never retries. A lookup without a key gets one once its address's lookups for the UTC day are used, with the message that a free key answers past it, and so can a proxy in between; a key past its organization's allowance gets a 200 with `capReached` true instead, which raises `CapReachedException`, [below](#a-capped-answer-raises). The database API has no quota, so you won't see `quota_exceeded` from it.
+
+### A capped answer raises
+
+A key past its organization's allowance, a free key's full lookups for the UTC day or a paid key's quota and overage cap, gets the basics with `cap_reached` true instead of an error. The SDK does not let that pass for an answer: the lookup raises `CapReachedException`, whose kind is `quota_exceeded`, which is never retried, and whose `result` is the answer with the basics:
+
+```php
+use InternetData\CapReachedException;
+use InternetData\InternetDataException;
+
+try {
+    $result = $client->lookup('146.70.116.130');
+} catch (CapReachedException $e) {
+    // This organization's lookups with every field are used up: $e->result has the basics.
+    $result = $e->result;
+} catch (InternetDataException $e) {
+    echo $e->kind->value, ' ', $e->isRetryable() ? 'retryable' : 'final', "\n";
+}
+```
+
+The AS and domain lookups and `myIp` with a key raise it too, with an `AsnResult`, a `DomainResult` or a `Result`, and so does a cache hit. In a batch the address's value is the exception and the batch returns. A private or reserved address and a lookup without a key never raise, and no option turns it off: catching it is the way to carry on. Catch `InternetDataException` and test `$e->kind === ErrorKind::QuotaExceeded` to take this and a 429's spent allowance alike, which carries no `result`.
 
 ### Timeouts and retries
 
@@ -359,17 +379,16 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-The basics leave out the address's company and abuse contact, the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags, the detail behind each flag but Tor's and relay's, the AS's type, the city, both Whois records and the hosted domains; a free key's answer carries `trialExpired`, true once its organization's full answers for the UTC day are used and the answer has the basics. A paid key's carries `capReached`, true once its organization's overage cap is reached, when the answer has the basics and isn't billed. A field your key does not include is `null`, which is not the same answer as `false`: `null` means "not in your plan", `false` means "checked, and no". The exceptions are eight flags typed as a plain `bool`, `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent`, `asn->type`, a plain `string`, and `company` and `abuse`, plain objects: an answer with the basics leaves them out and the flags read `false`, the type `''`, and `company` and `abuse` an object whose `name` and `domain`, or `email`, are `''`. Tell the two apart with `array_key_exists('is_carrier', $result->raw)`, `array_key_exists('type', $result->raw['asn'])` and `array_key_exists('company', $result->raw)`.
+The basics leave out the address's company and abuse contact, the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags, the detail behind each flag but Tor's and relay's, the AS's type, the city, both Whois records and the hosted domains. A field your key does not include is `null`, which is not the same answer as `false`: `null` means "not in your plan", `false` means "checked, and no". That holds for every member, the eight flags `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent`, `asn->type`, `company` and `abuse` included: none reads `false`, `''` or an empty object when the answer leaves it out. Every answer to a key carries `capReached`, `false` while the answer has every field and `true` on the basics, which raises, [above](#a-capped-answer-raises).
 
 ```php
 $result->isVpn ?? false;          // when you only want the flag
 $result->isVpn === null;          // with the basics: not in your plan
-array_key_exists('is_carrier', $result->raw); // false with the basics, where isCarrier reads false
-array_key_exists('type', $result->raw['asn']); // false with the basics, where asn->type reads ''
-array_key_exists('company', $result->raw);     // false with the basics, where company->name reads ''
+$result->isCarrier === null;      // with the basics: null, never false
+$result->company === null;        // with the basics: no company object
+$result->asn->type;               // null with the basics, never ''
 $result->location->city;          // null with the basics, never ''
-$result->trialExpired === true;   // a free key's full answers for the day are used
-$result->capReached === true;     // a paid key is past its overage cap
+$result->capReached === false;    // an answer with every field, on a key
 ```
 
 ## Other Libraries
