@@ -8,6 +8,7 @@ use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\HandlerStack;
 use InternetData\AsnResult;
 use InternetData\Bogon;
+use InternetData\CapReachedException;
 use InternetData\Client;
 use InternetData\DomainResult;
 use InternetData\ErrorKind;
@@ -69,13 +70,18 @@ final class LookupTest extends TestCase
         }
         self::assertNull($result->location->city);
         // The address's company and abuse contact are a free key's full answers' or a paid plan's:
-        // without a key the answer has neither, and each reads as an empty object.
+        // without a key the answer has neither, and each reads null, as do the eight flags and the AS's type.
         self::assertArrayNotHasKey('company', $result->raw);
         self::assertArrayNotHasKey('abuse', $result->raw);
-        self::assertSame('', $result->company->name);
-        self::assertSame('', $result->abuse->email);
-        self::assertNull($result->company->type);
-        self::assertNull($result->abuse->phone);
+        self::assertNull($result->company);
+        self::assertNull($result->abuse);
+        self::assertNull($result->asn->type);
+        foreach (['isBot', 'isCarrier', 'isSatellite', 'isSsh', 'isSmtp', 'isWeb', 'isDnsResolver', 'isBittorrent'] as $flag) {
+            self::assertNull($result->{$flag}, "{$flag} is not in the basics, so it reads null, never false");
+        }
+        // A keyless answer carries no cap_reached, so it never raises.
+        self::assertArrayNotHasKey('cap_reached', $result->raw);
+        self::assertNull($result->capReached);
         self::assertCount(1, $facts);
         self::assertFalse($facts[0]['authorized'], 'a keyless client sent an Authorization header');
     }
@@ -197,18 +203,29 @@ final class LookupTest extends TestCase
     {
         $this->skipWithoutTheKey();
         $facts = [];
-        $keyed = Staging::client(static function (array $fact) use (&$facts): void {
-            $facts[] = $fact;
-        })->lookup(Staging::PROBE);
+        // The key's organization usually has its day's full lookups spent, so the lookup either answers
+        // with `cap_reached` false or raises `quota_exceeded` whose result has it true: the relation
+        // holds either way, and the answer read is the one the call gave or the error carried.
+        $capped = false;
+        try {
+            $keyed = Staging::client(static function (array $fact) use (&$facts): void {
+                $facts[] = $fact;
+            })->lookup(Staging::PROBE);
+        } catch (CapReachedException $e) {
+            $capped = true;
+            $keyed = $e->result;
+            self::assertSame(ErrorKind::QuotaExceeded, $e->kind);
+            self::assertFalse($e->isRetryable());
+        }
         self::assertNotEmpty($facts, 'no request reached the staging API');
         foreach ($facts as $fact) {
             self::assertTrue($fact['carriedKey'], "the key never reached {$fact['path']}");
         }
+        self::assertSame($capped, $keyed->capReached, 'cap_reached says whether the lookup raised');
+        self::assertArrayNotHasKey('trial_expired', $keyed->raw);
 
         $keyless = Staging::keyless(Staging::BASE_URL)->lookup(Staging::PROBE);
-        // trial_expired marks a free key's answers, and no other: it is not
-        // a field a plan serves.
-        $fields = array_values(array_diff(array_keys($keyed->raw), ['trial_expired']));
+        $fields = array_keys($keyed->raw);
         foreach (array_keys($keyless->raw) as $field) {
             self::assertContains($field, $fields, "the key's answer drops {$field}, which the basics serve");
         }
