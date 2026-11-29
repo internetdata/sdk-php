@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace InternetData\Middleware;
 
-use InternetData\HeldMembers;
 use InternetData\Result;
 
 /**
@@ -60,9 +59,10 @@ final class Condition
      *
      * A bogon's answer reports nothing missing: it is synthesized in the widest shape, so
      * every member is present but a user agent's verdict, which the client leaves out of it
-     * and no plan gap explains. The eight flags a `Result` holds at `false`, the AS's `type`,
-     * held at `''`, and `company` and `abuse`, held at an empty object, are judged by the wire
-     * answer, so one the free plan leaves out is reported though it reads `false`, `''` or empty.
+     * and no plan gap explains. An absent member reads null, the eight flags, the AS's `type`,
+     * `company` and `abuse` included, so a term on one the answer leaves out is reported, and
+     * never matches: `['company' => ['name' => '']]` is no match on an answer without a
+     * company.
      *
      * @param array<mixed> $condition
      * @return list<string>
@@ -74,7 +74,7 @@ final class Condition
         }
         $missing = [];
         foreach (self::asList($condition) as $one) {
-            self::collectMissing($one, $result, $result, '', $missing);
+            self::collectMissing($one, $result, '', $missing);
         }
         return $missing;
     }
@@ -144,7 +144,6 @@ final class Condition
      */
     private static function collectMissing(
         array $condition,
-        Result $root,
         object $value,
         string $prefix,
         array &$missing,
@@ -155,7 +154,7 @@ final class Condition
             }
             $path = $prefix . $member;
             $got = property_exists($value, (string) $member) ? $value->{$member} : null;
-            if ($got === null || HeldMembers::unserved($root, $path)) {
+            if ($got === null) {
                 if (!in_array($path, $missing, true)) {
                     $missing[] = $path;
                 }
@@ -163,7 +162,7 @@ final class Condition
             }
             if (is_array($want) && !array_is_list($want) && !self::isBound($want) && self::populated($got)) {
                 /** @var array<string, mixed> $want */
-                self::collectMissing($want, $root, $got, "{$path}.", $missing);
+                self::collectMissing($want, $got, "{$path}.", $missing);
             }
         }
     }

@@ -10,10 +10,8 @@ use InternetData\Internal\Model\Company as WireCompany;
  * Who uses the address, from IP Company.
  *
  * A property only a paid plan or a free key's full answers carry is null on the free plan, which
- * means not in your plan. The rest are set whenever the object is, and read `''` where the answer
- * leaves out the whole object: the address's company is a paid plan's or a free key's full
- * answers', so a lookup without a key reads it empty. `array_key_exists('company', $result->raw)`
- * tells the two apart.
+ * means not in your plan. The rest are set whenever the object is. The whole object is null on
+ * `Result::$company` where the answer leaves it out, as a lookup without a key's does.
  */
 final class Company
 {
@@ -33,11 +31,8 @@ final class Company
     }
 
     /** @internal */
-    public static function fromWire(?WireCompany $w): self
+    public static function fromWire(WireCompany $w): self
     {
-        if ($w === null) {
-            return new self(name: '', domain: '');
-        }
         return new self(
             name: $w->getName(),
             domain: $w->getDomain(),

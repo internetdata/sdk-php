@@ -10,10 +10,8 @@ use InternetData\Internal\Model\AbuseContact as WireAbuseContact;
  * Where to report abuse from the address, from IP Abuse Contact.
  *
  * A property only a paid plan or a free key's full answers carry is null on the free plan, which
- * means not in your plan. The rest are set whenever the object is, and read `''` where the answer
- * leaves out the whole object: the address's abuse contact is a paid plan's or a free key's full
- * answers', so a lookup without a key reads it empty. `array_key_exists('abuse', $result->raw)`
- * tells the two apart.
+ * means not in your plan. The rest are set whenever the object is. The whole object is null on
+ * `Result::$abuse` where the answer leaves it out, as a lookup without a key's does.
  */
 final class AbuseContact
 {
@@ -38,11 +36,8 @@ final class AbuseContact
     }
 
     /** @internal */
-    public static function fromWire(?WireAbuseContact $w): self
+    public static function fromWire(WireAbuseContact $w): self
     {
-        if ($w === null) {
-            return new self(email: '');
-        }
         return new self(
             email: $w->getEmail(),
             name: $w->getName(),

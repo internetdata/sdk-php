@@ -13,12 +13,10 @@ use InternetData\Internal\Model\LookupResponse;
  * and `false` are genuinely different answers: null is "not in your plan", `false` is "checked,
  * and no". Write `$result->isVpn ?? false` when you only care whether the address is flagged.
  *
- * Eight flags are a plain `bool` and never null: `isBot`, `isCarrier`, `isSatellite`, `isSsh`,
- * `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent`. The free plan's answer leaves them out and
- * they read `false`, so for these `false` can also mean "not in your plan":
- * `array_key_exists('is_carrier', $result->raw)` tells the two apart. `company` and `abuse` are a
- * plain object and never null either: where the answer leaves them out, which a free plan's does,
- * each reads as an object with its `name` and `domain`, or its `email`, `''`.
+ * Every member an answer can leave out is null here, `isCarrier`, `company`, `abuse` and the AS's
+ * `type` included, never `false`, `''` or an empty object: an answer with the basics, such as a
+ * free plan's, carries neither of them. Where a lookup is `quota_exceeded` its `CapReachedException`
+ * carries this result, the basics, as `$e->result`.
  *
  * A detail object that is present but empty (`isEmpty()`) means the flag above it is false. A
  * populated one always carries every one of its properties.
@@ -39,20 +37,6 @@ final class Result
         public readonly bool $isRelay,
         /** In Anycast IP: announced from many places at once. */
         public readonly bool $isAnycast,
-        /** In Carrier IP: a mobile carrier's address space. On a paid plan or a free key's full answers. */
-        public readonly bool $isCarrier,
-        /** In Satellite IP: a satellite operator's address space. On a paid plan or a free key's full answers. */
-        public readonly bool $isSatellite,
-        /** In SSH IP: an SSH server answered here. On a paid plan or a free key's full answers. */
-        public readonly bool $isSsh,
-        /** In SMTP IP: a mail server answered here. On a paid plan or a free key's full answers. */
-        public readonly bool $isSmtp,
-        /** In Web IP: a web server answered here on port 80 or 443. On a paid plan or a free key's full answers. */
-        public readonly bool $isWeb,
-        /** In DNS Resolver IP: an open DNS resolver answered here. On a paid plan or a free key's full answers. */
-        public readonly bool $isDnsResolver,
-        /** In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On a paid plan or a free key's full answers. */
-        public readonly bool $isBittorrent,
         /** Tor IP's row, empty when `isTor` is false. */
         public readonly ClassDetail $tor,
         /** Relay IP's row, empty when `isRelay` is false. */
@@ -62,20 +46,10 @@ final class Result
         /** The network announcing the address. */
         public readonly Asn $asn,
         /**
-         * Who uses the address. On a paid plan or a free key's full answers: an object with its
-         * `name` and `domain` empty where the answer leaves it out.
-         */
-        public readonly Company $company,
-        /**
          * The name the address's reverse DNS (PTR) record points to in IP RDNS, empty when it has
          * none.
          */
         public readonly string $hostname,
-        /**
-         * Where to report abuse from the address. On a paid plan or a free key's full answers: an
-         * object with its `email` empty where the answer leaves it out.
-         */
-        public readonly AbuseContact $abuse,
         /** In VPN IP: a VPN service's server. On a paid plan or a free key's full answers. */
         public readonly ?bool $isVpn = null,
         /**
@@ -96,6 +70,26 @@ final class Result
         public readonly ?bool $isHosting = null,
         /** In CDN IP: a content delivery network. On a paid plan or a free key's full answers. */
         public readonly ?bool $isCdn = null,
+        /**
+         * In Bot IP: an automated client's address, such as a search engine's or an AI company's
+         * crawler, an uptime monitor, an internet scanner or a webhook sender. On a paid plan or a free
+         * key's full answers.
+         */
+        public readonly ?bool $isBot = null,
+        /** In Carrier IP: a mobile carrier's address space. On a paid plan or a free key's full answers. */
+        public readonly ?bool $isCarrier = null,
+        /** In Satellite IP: a satellite operator's address space. On a paid plan or a free key's full answers. */
+        public readonly ?bool $isSatellite = null,
+        /** In SSH IP: an SSH server answered here. On a paid plan or a free key's full answers. */
+        public readonly ?bool $isSsh = null,
+        /** In SMTP IP: a mail server answered here. On a paid plan or a free key's full answers. */
+        public readonly ?bool $isSmtp = null,
+        /** In Web IP: a web server answered here on port 80 or 443. On a paid plan or a free key's full answers. */
+        public readonly ?bool $isWeb = null,
+        /** In DNS Resolver IP: an open DNS resolver answered here. On a paid plan or a free key's full answers. */
+        public readonly ?bool $isDnsResolver = null,
+        /** In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On a paid plan or a free key's full answers. */
+        public readonly ?bool $isBittorrent = null,
         /** VPN IP's row, empty when `isVpn` is false. On a paid plan or a free key's full answers. */
         public readonly ?ClassDetail $vpn = null,
         /** Residential Proxy IP's row, empty when `isResproxy` is false. On a paid plan or a free key's full answers. */
@@ -133,6 +127,10 @@ final class Result
         public readonly ?Whois $whois = null,
         /** IP RWHOIS's most specific network covering the address. On a paid plan or a free key's full answers. */
         public readonly ?Rwhois $rwhois = null,
+        /** Who uses the address. On a paid plan or a free key's full answers. */
+        public readonly ?Company $company = null,
+        /** Where to report abuse from the address. On a paid plan or a free key's full answers. */
+        public readonly ?AbuseContact $abuse = null,
         /** How many registered domains resolve to the address, and the 10 most popular. On a paid plan or a free key's full answers. */
         public readonly ?HostedDomains $hostedDomains = null,
         /**
@@ -143,15 +141,10 @@ final class Result
         public readonly array $raw = [],
         /**
          * On every answer to a key: `false` while the answer has every field, `true` once its
-         * organization's allowance is used up and the answer has the basics.
+         * organization's allowance is used up and the answer has the basics. A lookup with it true
+         * raises `CapReachedException`, which carries this result.
          */
         public readonly ?bool $capReached = null,
-        /**
-         * In Bot IP: an automated client's address, such as a search engine's or an AI company's
-         * crawler, an uptime monitor, an internet scanner or a webhook sender. On a paid plan or a free
-         * key's full answers.
-         */
-        public readonly bool $isBot = false,
         /** Bot IP's row, empty when `isBot` is false. On a paid plan or a free key's full answers. */
         public readonly ?BotDetail $bot = null,
         /**
@@ -167,10 +160,8 @@ final class Result
      *
      * The one place the wire's snake_case becomes idiomatic camelCase. The
      * generated model already distinguishes an ABSENT member from one that is
-     * present and false, so every assignment here is a straight copy and a plan
-     * that includes a field and answers `false` keeps it. The eight flags
-     * above are held at `bool`, so an absent one reads `false` until the next major, and
-     * `company` and `abuse` are held at their object, so an absent one reads empty.
+     * present and false, so every assignment here is a straight copy: a plan that includes a
+     * field and answers `false` keeps it, and one the answer leaves out stays null.
      *
      * @param array<string, mixed> $raw
      */
@@ -182,20 +173,20 @@ final class Result
             isTor: $w->getIsTor(),
             isRelay: $w->getIsRelay(),
             isAnycast: $w->getIsAnycast(),
-            isCarrier: $w->getIsCarrier() ?? false,
-            isSatellite: $w->getIsSatellite() ?? false,
-            isSsh: $w->getIsSsh() ?? false,
-            isSmtp: $w->getIsSmtp() ?? false,
-            isWeb: $w->getIsWeb() ?? false,
-            isDnsResolver: $w->getIsDnsResolver() ?? false,
-            isBittorrent: $w->getIsBittorrent() ?? false,
+            isCarrier: $w->getIsCarrier(),
+            isSatellite: $w->getIsSatellite(),
+            isSsh: $w->getIsSsh(),
+            isSmtp: $w->getIsSmtp(),
+            isWeb: $w->getIsWeb(),
+            isDnsResolver: $w->getIsDnsResolver(),
+            isBittorrent: $w->getIsBittorrent(),
             tor: ClassDetail::fromWire($w->getTor()),
             relay: ClassDetail::fromWire($w->getRelay()),
             location: Location::fromWire($w->getLocation()),
             asn: Asn::fromWire($w->getAsn()),
-            company: Company::fromWire($w->getCompany()),
+            company: $w->getCompany() === null ? null : Company::fromWire($w->getCompany()),
             hostname: $w->getHostname(),
-            abuse: AbuseContact::fromWire($w->getAbuse()),
+            abuse: $w->getAbuse() === null ? null : AbuseContact::fromWire($w->getAbuse()),
             isVpn: $w->getIsVpn(),
             isResproxy: $w->getIsResproxy(),
             isDcproxy: $w->getIsDcproxy(),
@@ -228,7 +219,7 @@ final class Result
                 : HostedDomains::fromWire($w->getHostedDomains()),
             capReached: $w->getCapReached(),
             raw: $raw,
-            isBot: $w->getIsBot() ?? false,
+            isBot: $w->getIsBot(),
             bot: $w->getBot() === null ? null : BotDetail::fromWire($w->getBot()),
             userAgent: $w->getUserAgent() === null ? null : UserAgentVerdict::fromWire($w->getUserAgent()),
         );

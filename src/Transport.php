@@ -193,7 +193,7 @@ final class Transport
         if (!$model instanceof $class) {
             throw Errors::malformed(sprintf('expected %s', $class), $status);
         }
-        $unmet = self::unmet($model, $class, '') ?? self::nullHeldMember($decoded, $class);
+        $unmet = self::unmet($model, $class, '') ?? self::nullPlanMember($decoded, $class);
         if ($unmet !== null) {
             throw Errors::malformed(sprintf('the API answered %s', $unmet), $status);
         }
@@ -307,17 +307,17 @@ final class Transport
     }
 
     /**
-     * A member `HeldMembers` names that the answer serves as null, as an unmet requirement, at
-     * any depth: the generated model reads a null member as absent, which it refused while the
-     * spec required the member, and the spec lets an answer leave it out.
+     * A member `PlanMembers` names that the answer serves as null, as an unmet requirement, at
+     * any depth: the generated model reads a null member as absent, and the spec lets an answer
+     * leave the member out but never serve it as null.
      */
-    private static function nullHeldMember(mixed $decoded, string $type, string $at = ''): ?string
+    private static function nullPlanMember(mixed $decoded, string $type, string $at = ''): ?string
     {
         if (str_ends_with($type, '[]') && is_array($decoded)) {
             foreach ($decoded as $i => $item) {
-                $held = self::nullHeldMember($item, substr($type, 0, -2), "{$at}[{$i}]");
-                if ($held !== null) {
-                    return $held;
+                $wrong = self::nullPlanMember($item, substr($type, 0, -2), "{$at}[{$i}]");
+                if ($wrong !== null) {
+                    return $wrong;
                 }
             }
             return null;
@@ -327,8 +327,8 @@ final class Transport
             return null;
         }
         $names = match ($type) {
-            LookupResponse::class => [...array_values(HeldMembers::FLAGS), ...HeldMembers::OBJECTS],
-            WireAsn::class => [HeldMembers::ASN],
+            LookupResponse::class => [...array_values(PlanMembers::FLAGS), ...PlanMembers::OBJECTS],
+            WireAsn::class => [PlanMembers::ASN],
             default => [],
         };
         foreach ($names as $name) {
@@ -340,9 +340,9 @@ final class Transport
         foreach ($type::openAPITypes() as $property => $memberType) {
             $name = $wire[$property];
             if (property_exists($decoded, $name)) {
-                $held = self::nullHeldMember($decoded->{$name}, $memberType, $at === '' ? $name : "{$at}.{$name}");
-                if ($held !== null) {
-                    return $held;
+                $wrong = self::nullPlanMember($decoded->{$name}, $memberType, $at === '' ? $name : "{$at}.{$name}");
+                if ($wrong !== null) {
+                    return $wrong;
                 }
             }
         }

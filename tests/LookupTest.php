@@ -7,6 +7,7 @@ namespace InternetData\Tests;
 use GuzzleHttp\RequestOptions;
 use InternetData\AsnResult;
 use InternetData\Bogon;
+use InternetData\CapReachedException;
 use InternetData\Client;
 use InternetData\DomainResult;
 use InternetData\Entitlement;
@@ -94,7 +95,9 @@ final class LookupTest extends TestCase
         $flags = [
             'is_vpn' => 'isVpn', 'is_resproxy' => 'isResproxy', 'is_dcproxy' => 'isDcproxy',
             'is_mobproxy' => 'isMobproxy', 'is_pubproxy' => 'isPubproxy', 'is_hosting' => 'isHosting',
-            'is_cdn' => 'isCdn', 'trial_expired' => 'trialExpired', 'cap_reached' => 'capReached',
+            'is_cdn' => 'isCdn', 'is_bot' => 'isBot', 'is_carrier' => 'isCarrier', 'is_satellite' => 'isSatellite',
+            'is_ssh' => 'isSsh', 'is_smtp' => 'isSmtp', 'is_web' => 'isWeb', 'is_dns_resolver' => 'isDnsResolver',
+            'is_bittorrent' => 'isBittorrent', 'cap_reached' => 'capReached',
         ];
         $details = [
             'vpn' => 'vpn', 'resproxy' => 'resproxy', 'dcproxy' => 'dcproxy', 'mobproxy' => 'mobproxy',
@@ -161,18 +164,17 @@ final class LookupTest extends TestCase
         foreach ($details as $wire => $property) {
             self::assertNull($absent->{$property}, "{$wire} left out must stay null, not empty");
         }
-        $held = ['company' => ['name', 'domain'], 'abuse' => ['email']];
         foreach ($inner as $object => $members) {
+            if ($object !== 'location') {
+                self::assertNull($absent->{$object}, "{$object} left out must stay null, not an empty object");
+                continue;
+            }
             foreach (array_keys($members) as $wire) {
                 $property = lcfirst(str_replace('_', '', ucwords($wire, '_')));
-                if (in_array($wire, $held[$object] ?? [], true)) {
-                    // The object itself is left out, and reads empty at its required members.
-                    self::assertSame('', $absent->{$object}->{$property}, "{$object}.{$wire} left out reads ''");
-                    continue;
-                }
                 self::assertNull($absent->{$object}->{$property}, "{$object}.{$wire} left out must stay null");
             }
         }
+        self::assertNull($absent->asn->type, 'asn.type left out must stay null, not an empty string');
         foreach (['web', 'whois', 'rwhois', 'hostedDomains'] as $property) {
             self::assertNull($absent->{$property}, "{$property} left out must stay null");
         }
@@ -183,24 +185,23 @@ final class LookupTest extends TestCase
         $asnPaid = [
             'type' => '', 'num_ips' => 0, 'num_prefixes4' => 0, 'num_prefixes6' => 0, 'rpki_valid' => 0,
             'rpki_invalid' => 0, 'rpki_not_found' => 0, 'whois' => new \stdClass(), 'prefixes' => [],
-            'trial_expired' => false, 'rank' => 0, 'tier1' => false, 'num_upstreams' => 0, 'upstreams' => [],
+            'rank' => 0, 'tier1' => false, 'num_upstreams' => 0, 'upstreams' => [],
             'num_peers' => 0, 'peers' => [], 'num_downstreams' => 0, 'downstreams' => [],
             'hosted_domains' => ['total' => 0, 'domains' => []],
         ];
         $stub = new Stub([
             '/asn/9009' => [Stub::ok(self::ASN_BODY + $asnPaid), Stub::ok(self::ASN_BODY)],
             '/domain/example.com' => [
-                Stub::ok(self::DOMAIN_BODY + ['is_disposable' => false, 'disposable' => new \stdClass(),
-                    'trial_expired' => false]),
+                Stub::ok(self::DOMAIN_BODY + ['is_disposable' => false, 'disposable' => new \stdClass()]),
                 Stub::ok(self::DOMAIN_BODY),
             ],
         ]);
         $client = new Client(new Options(httpClient: $stub->client));
 
         $asn = $client->lookupAsn(9009);
-        self::assertSame(['', 0, 0, 0, 0, 0, 0, [], [], false], [
+        self::assertSame(['', 0, 0, 0, 0, 0, 0, [], []], [
             $asn->type, $asn->numIps, $asn->numPrefixes4, $asn->numPrefixes6, $asn->rpkiValid,
-            $asn->rpkiInvalid, $asn->rpkiNotFound, $asn->whois, $asn->prefixes, $asn->trialExpired,
+            $asn->rpkiInvalid, $asn->rpkiNotFound, $asn->whois, $asn->prefixes,
         ]);
         self::assertSame([0, false, 0, [], 0, [], 0, [], 0, []], [
             $asn->rank, $asn->tier1, $asn->numUpstreams, $asn->upstreams, $asn->numPeers, $asn->peers,
@@ -208,7 +209,7 @@ final class LookupTest extends TestCase
         ]);
         $bare = $client->lookupAsn(9009);
         foreach (['type', 'numIps', 'numPrefixes4', 'numPrefixes6', 'rpkiValid', 'rpkiInvalid', 'rpkiNotFound',
-            'whois', 'prefixes', 'trialExpired', 'rank', 'tier1', 'numUpstreams', 'upstreams', 'numPeers', 'peers',
+            'whois', 'prefixes', 'rank', 'tier1', 'numUpstreams', 'upstreams', 'numPeers', 'peers',
             'numDownstreams', 'downstreams', 'hostedDomains'] as $property) {
             self::assertNull($bare->{$property}, "AS {$property} left out must stay null");
         }
@@ -216,9 +217,8 @@ final class LookupTest extends TestCase
         $domain = $client->lookupDomain('example.com');
         self::assertFalse($domain->isDisposable);
         self::assertTrue($domain->disposable?->isEmpty());
-        self::assertFalse($domain->trialExpired);
         $bare = $client->lookupDomain('example.com');
-        foreach (['isDisposable', 'disposable', 'dns', 'ipRanges', 'trialExpired', 'hosting', 'cohostedDomains',
+        foreach (['isDisposable', 'disposable', 'dns', 'ipRanges', 'hosting', 'cohostedDomains',
             'web', 'redirects', 'backlinks'] as $property) {
             self::assertNull($bare->{$property}, "domain {$property} left out must stay null");
         }
@@ -1155,6 +1155,62 @@ final class LookupTest extends TestCase
 
         self::assertSame('45.83.91.1', $result->ip);
         self::assertTrue($result->isVpn);
+    }
+
+    // `myIp` with a key is a lookup of the address the call came from, so a capped answer raises, with
+    // the answer as its result, and is never cached: the next call asks again.
+    public function testMyIpRaisesOnACappedAnswerAndAsksAgain(): void
+    {
+        $stub = new Stub(['/myip' => Stub::ok(Stub::answer('45.83.91.1', ['cap_reached' => true]))]);
+        $client = new Client(new Options(apiKey: 'key', httpClient: $stub->client));
+
+        for ($i = 0; $i < 2; $i++) {
+            try {
+                $client->myIp();
+                self::fail('a capped answer was returned');
+            } catch (CapReachedException $e) {
+                self::assertSame(ErrorKind::QuotaExceeded, $e->kind);
+                self::assertFalse($e->isRetryable());
+                self::assertSame(200, $e->status);
+                self::assertSame('45.83.91.1', $e->result->ip);
+                self::assertTrue($e->result->capReached);
+            }
+        }
+        self::assertSame(['/myip', '/myip'], $stub->calls, 'one request each, none retried or cached');
+    }
+
+    // An answer that says `cap_reached: false` is an answer, and a bogon, answered locally, carries no
+    // flag at all: neither raises.
+    public function testAnUncappedAnswerAndABogonNeverRaise(): void
+    {
+        $stub = new Stub(Stub::lookups(['9.9.9.9' => Stub::ok(Stub::answer('9.9.9.9', ['cap_reached' => false]))]));
+        $client = new Client(new Options(apiKey: 'key', httpClient: $stub->client));
+
+        self::assertFalse($client->lookup('9.9.9.9')->capReached);
+        self::assertNull($client->lookup('10.0.0.1')->capReached);
+        self::assertTrue($client->lookup('10.0.0.1')->isBogon);
+        self::assertInstanceOf(Result::class, $client->lookupBatch(['9.9.9.9', '10.0.0.1'])['10.0.0.1']);
+    }
+
+    // A capped answer kept in a PSR-16 store is read back as capped: each hit raises again, from the
+    // store, with one request in all.
+    public function testACappedAnswerInAStoreRaisesOnEveryHit(): void
+    {
+        $stub = new Stub(Stub::lookups(['9.9.9.9' => Stub::ok(Stub::answer('9.9.9.9', ['cap_reached' => true]))]));
+        $store = new ArrayStore();
+        $options = static fn (): Options => new Options(cacheStore: $store, httpClient: $stub->client);
+
+        foreach ([new Client($options()), new Client($options()), new Client($options())] as $client) {
+            try {
+                $client->lookup('9.9.9.9');
+                self::fail('a capped answer was returned');
+            } catch (CapReachedException $e) {
+                self::assertTrue($e->result->capReached);
+                self::assertSame('9.9.9.9', $e->result->ip);
+            }
+        }
+        self::assertCount(1, $stub->calls);
+        self::assertSame([60], $store->ttls);
     }
 
     public function testMyIpIsNotCached(): void

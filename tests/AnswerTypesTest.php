@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace InternetData\Tests;
 
-use InternetData\AbuseContact;
 use InternetData\Client;
-use InternetData\Company;
 use InternetData\ErrorKind;
 use InternetData\InternetDataException;
 use InternetData\Options;
@@ -35,7 +33,7 @@ final class AnswerTypesTest extends TestCase
         ],
     ];
 
-    /** The flags a lookup holds at a plain `bool`: absent reads false, a wrong type is refused. */
+    /** The flags a lookup may leave out: absent reads null, a wrong type or a null is refused. */
     private const HELD_FLAGS = [
         'is_bot', 'is_carrier', 'is_satellite', 'is_ssh', 'is_smtp', 'is_web', 'is_dns_resolver', 'is_bittorrent',
     ];
@@ -121,7 +119,6 @@ final class AnswerTypesTest extends TestCase
             'hosted_domains.domains "x"' => $lookup(['hosted_domains' => ['total' => 1, 'domains' => 'x']]),
             'hosted_domains.domains [1]' => $lookup(['hosted_domains' => ['total' => 1, 'domains' => [1]]]),
             'hosted_domains.domains [null]' => $lookup(['hosted_domains' => ['total' => 1, 'domains' => [null]]]),
-            'trial_expired 1' => $lookup(['trial_expired' => 1]),
             'cap_reached "true"' => $lookup(['cap_reached' => 'true']),
         ];
     }
@@ -304,7 +301,7 @@ final class AnswerTypesTest extends TestCase
         self::assertCount(4, $stub->calls, 'each sent once');
     }
 
-    public function testAnAnswerWithoutTheHeldFlagsReadsThemFalseAndShowsThemAbsent(): void
+    public function testAnAnswerWithoutTheFlagsAPlanLeavesOutReadsThemNull(): void
     {
         $flags = array_map(
             static fn (string $wire): string => lcfirst(str_replace('_', '', ucwords($wire, '_'))),
@@ -329,7 +326,7 @@ final class AnswerTypesTest extends TestCase
         foreach ($none as $i => $result) {
             self::assertInstanceOf(Result::class, $result, "answer {$i}");
             foreach ($flags as $n => $flag) {
-                self::assertFalse($result->{$flag}, "answer {$i}: {$flag} reads false");
+                self::assertNull($result->{$flag}, "answer {$i}: {$flag} reads null, never false");
                 self::assertArrayNotHasKey(self::HELD_FLAGS[$n], $result->raw, "answer {$i}: {$flag}");
             }
         }
@@ -347,7 +344,7 @@ final class AnswerTypesTest extends TestCase
         }
     }
 
-    public function testAHeldFlagLeftOutOneAtATimeStillReads(): void
+    public function testAFlagLeftOutOneAtATimeStillReadsNull(): void
     {
         foreach (self::HELD_FLAGS as $wire) {
             $body = array_diff_key(
@@ -358,13 +355,13 @@ final class AnswerTypesTest extends TestCase
             $result = (new Client(new Options(cache: false, httpClient: $stub->client)))->lookup('9.9.9.9');
 
             $name = lcfirst(str_replace('_', '', ucwords($wire, '_')));
-            self::assertFalse($result->{$name}, "{$wire} left out reads false");
+            self::assertNull($result->{$name}, "{$wire} left out reads null");
             self::assertArrayNotHasKey($wire, $result->raw, $wire);
             self::assertCount(1, $stub->calls, "{$wire}: read at once, not retried");
         }
     }
 
-    public function testAnAnswerWithoutCompanyAndAbuseReadsThemEmptyAndShowsThemAbsent(): void
+    public function testAnAnswerWithoutCompanyAndAbuseReadsThemNull(): void
     {
         $company = ['name' => 'M247 LTD Vienna Infrastructure', 'domain' => 'm247.ro', 'type' => 'hosting'];
         $abuse = ['email' => 'abuse@m247.ro', 'name' => 'M247 Europe', 'validated' => true];
@@ -387,13 +384,11 @@ final class AnswerTypesTest extends TestCase
         $batch = $client->lookupBatch(['9.9.9.4', '9.9.9.5']);
         foreach ([$client->lookup('9.9.9.1'), $batch['9.9.9.4']] as $i => $result) {
             self::assertInstanceOf(Result::class, $result, "answer {$i}");
-            self::assertEquals(new Company(name: '', domain: ''), $result->company, "answer {$i}");
-            self::assertEquals(new AbuseContact(email: ''), $result->abuse, "answer {$i}");
-            // The nullsafe form a caller may write reads the same as the plain one.
-            self::assertSame('', $result->company?->name, "answer {$i}");
-            self::assertSame('', $result->abuse?->email, "answer {$i}");
-            self::assertNull($result->company->type, "answer {$i}: type is not served");
-            self::assertNull($result->abuse->phone, "answer {$i}: phone is not served");
+            self::assertNull($result->company, "answer {$i}: company reads null, never an empty object");
+            self::assertNull($result->abuse, "answer {$i}: abuse reads null, never an empty object");
+            // The nullsafe form a caller writes reads null through.
+            self::assertNull($result->company?->name, "answer {$i}");
+            self::assertNull($result->abuse?->email, "answer {$i}");
             self::assertSame('M247 Europe SRL', $result->asn->name, "answer {$i}");
             self::assertArrayNotHasKey('company', $result->raw, "answer {$i}");
             self::assertArrayNotHasKey('abuse', $result->raw, "answer {$i}");
@@ -409,16 +404,16 @@ final class AnswerTypesTest extends TestCase
         }
         $companyOnly = $client->lookup('9.9.9.3');
         self::assertSame('m247.ro', $companyOnly->company->domain);
-        self::assertSame('', $companyOnly->abuse->email);
+        self::assertNull($companyOnly->abuse);
         self::assertArrayNotHasKey('abuse', $companyOnly->raw);
         $abuseOnly = $client->lookup('9.9.9.6');
-        self::assertSame('', $abuseOnly->company->name);
+        self::assertNull($abuseOnly->company);
         self::assertSame('abuse@m247.ro', $abuseOnly->abuse->email);
         self::assertArrayNotHasKey('company', $abuseOnly->raw);
         self::assertCount(5, $stub->calls, 'each read at once, never retried');
     }
 
-    public function testAnAnswerWithoutTheAsnTypeReadsItEmptyAndShowsItAbsent(): void
+    public function testAnAnswerWithoutTheAsnTypeReadsItNull(): void
     {
         $asn = Stub::answer('9.9.9.1')['asn'];
         $served = ['asn' => [...$asn, 'type' => 'hosting']];
@@ -444,7 +439,7 @@ final class AnswerTypesTest extends TestCase
         $batch = $client->lookupBatch(['9.9.9.4', '9.9.9.5']);
         foreach ([$client->lookup('9.9.9.1'), $batch['9.9.9.4']] as $i => $result) {
             self::assertInstanceOf(Result::class, $result, "answer {$i}");
-            self::assertSame('', $result->asn->type, "answer {$i}: type reads ''");
+            self::assertNull($result->asn->type, "answer {$i}: type reads null, never ''");
             self::assertSame('M247 Europe SRL', $result->asn->name, "answer {$i}");
             self::assertArrayNotHasKey('type', $result->raw['asn'], "answer {$i}");
         }
@@ -458,7 +453,7 @@ final class AnswerTypesTest extends TestCase
         self::assertArrayHasKey('type', $blank->raw['asn'], "a type served as '' is present");
 
         $hosting = $client->lookupDomain('example.com')->hosting;
-        self::assertSame(['', 'isp'], [$hosting[0]->asn->type, $hosting[1]->asn->type]);
+        self::assertSame([null, 'isp'], [$hosting[0]->asn->type, $hosting[1]->asn->type]);
         self::assertSame(64496, $hosting[0]->asn->asn);
         self::assertCount(5, $stub->calls, 'each read at once, never retried');
     }

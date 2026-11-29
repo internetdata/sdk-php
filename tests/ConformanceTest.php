@@ -6,6 +6,7 @@ namespace InternetData\Tests;
 
 use InternetData\AsnResult;
 use InternetData\Bogon;
+use InternetData\CapReachedException;
 use InternetData\Client;
 use InternetData\DomainResult;
 use InternetData\InternetDataException;
@@ -34,33 +35,6 @@ final class ConformanceTest extends TestCase
         'no-catalog-is-compiled-into-the-client',
         'a-listing-is-never-reused-across-clients',
     ];
-
-    /**
-     * The flags a lookup holds at a plain `bool`, so one the free plan leaves out reads false:
-     * held at their public type until the next major.
-     *
-     * @var list<string>
-     */
-    private const HELD_FLAGS = [
-        'is_bot', 'is_carrier', 'is_satellite', 'is_ssh', 'is_smtp', 'is_web', 'is_dns_resolver', 'is_bittorrent',
-    ];
-
-    /**
-     * The members of an object a lookup holds at a plain `string`, so one the free plan leaves out
-     * reads `''`: held at their public type until the next major.
-     *
-     * @var array<string, list<string>>
-     */
-    private const HELD_IN = ['asn' => ['type']];
-
-    /**
-     * The objects a lookup holds at a plain object, so one the free plan leaves out reads as that
-     * object with each member the spec requires `''`, by the member that is required: held at
-     * their public type until the next major.
-     *
-     * @var array<string, list<string>>
-     */
-    private const HELD_OBJECTS = ['company' => ['name', 'domain'], 'abuse' => ['email']];
 
     /** @var array<string, mixed> */
     private static array $data;
@@ -344,14 +318,16 @@ final class ConformanceTest extends TestCase
     }
 
     /**
-     * Absent is "not in your plan": a member the plan leaves out is null, never
-     * false, zero or empty, inside a shared object too, while a detail served as
-     * `{}` (Web IP's `[]`) is present and empty. The eight flags in HELD_FLAGS read
-     * false, the members in HELD_IN `''` and the objects in HELD_OBJECTS an empty object where
-     * they are absent, and the answer still shows them absent.
+     * Absent is "not in your plan": a member the plan leaves out is null, never false, zero or empty,
+     * inside a shared object too, the eight flags, `asn.type`, `company` and `abuse` included, while
+     * a detail served as `{}` (Web IP's `[]`) is present and empty. A case whose answer has
+     * `cap_reached` true must RAISE: it names `raises`, and what it expects of the answer is
+     * `result`, read off the error's own. A case with `repeat` is called that many times, each one
+     * raising, and `httpRequests` counts what reached the stub.
      */
-    public function testEveryLookupKeepsAbsentApartFromFalseAndEmpty(): void
+    public function testEveryLookupKeepsAbsentApartFromFalseAndEmptyAndACappedOneRaises(): void
     {
+        $raised = 0;
         foreach (self::$data['lookup'] as $i => $case) {
             $name = $case['name'];
             $target = $case['target'];
@@ -362,67 +338,74 @@ final class ConformanceTest extends TestCase
             };
             $stub = new Stub([$path => ['status' => $case['status'], 'body' => self::wire('lookup', $i)]]);
             $client = new Client(new Options(httpClient: $stub->client));
-            $result = match ($case['call']) {
-                'lookup' => $client->lookup($target),
-                'lookupAsn' => $client->lookupAsn($target),
-                'lookupDomain' => $client->lookupDomain($target),
-            };
             $expect = $case['expect'];
+            $capped = ($case['body']['cap_reached'] ?? false) === true;
+            self::assertSame($capped, isset($expect['raises']), "{$name}: a capped answer raises, no other does");
 
-            self::assertInstanceOf($class, $result, $name);
-            foreach ($expect['present'] as $key => $value) {
-                self::assertSame($value, $result->{self::camel($key)}, "{$name}: {$key}");
-            }
-            foreach ($expect['objects'] as $key) {
-                $value = $result->{self::camel($key)};
-                self::assertNotNull($value, "{$name}: {$key} must be present");
-                $empty = is_array($value) ? $value === [] : (method_exists($value, 'isEmpty') && $value->isEmpty());
-                self::assertSame(in_array($key, $expect['empty'], true), $empty, "{$name}: {$key} empty");
-            }
-            foreach ($expect['absent'] as $key) {
-                if (in_array($key, self::HELD_FLAGS, true)) {
-                    self::assertFalse($result->{self::camel($key)}, "{$name}: {$key} is held at bool, so reads false");
-                    self::assertArrayNotHasKey($key, $result->raw, "{$name}: {$key} must be absent from the answer");
-                    continue;
-                }
-                if (isset(self::HELD_OBJECTS[$key])) {
-                    $object = $result->{self::camel($key)};
-                    foreach (self::HELD_OBJECTS[$key] as $member) {
-                        self::assertSame('', $object->{self::camel($member)}, "{$name}: {$key}.{$member} reads ''");
+            for ($n = 1; $n <= ($case['repeat'] ?? 1); $n++) {
+                $call = static fn (): object => match ($case['call']) {
+                    'lookup' => $client->lookup($target),
+                    'lookupAsn' => $client->lookupAsn($target),
+                    'lookupDomain' => $client->lookupDomain($target),
+                };
+                if (!isset($expect['raises'])) {
+                    $result = $call();
+                } else {
+                    try {
+                        $call();
+                        self::fail("{$name}: call {$n} returned an answer, expected quota_exceeded");
+                    } catch (InternetDataException $e) {
+                        self::assertInstanceOf(CapReachedException::class, $e, "{$name}: call {$n}");
+                        self::assertSame($expect['raises']['kind'], $e->kind->value, "{$name}: kind");
+                        self::assertSame($expect['raises']['retryable'], $e->isRetryable(), "{$name}: retryable");
+                        self::assertSame($expect['raises']['status'], $e->status, "{$name}: status");
+                        self::assertSame($expect['raises']['message'], $e->getMessage(), "{$name}: message");
+                        $result = $e->result;
+                        $raised++;
                     }
-                    foreach (get_object_vars($object) as $member => $value) {
-                        if (!in_array($member, self::HELD_OBJECTS[$key], true)) {
-                            self::assertNull($value, "{$name}: {$key}.{$member} is not served, so null");
-                        }
-                    }
-                    self::assertArrayNotHasKey($key, $result->raw, "{$name}: {$key} must be absent from the answer");
-                    continue;
                 }
-                self::assertNull($result->{self::camel($key)}, "{$name}: {$key} must be ABSENT, not false or empty");
+                self::assertInstanceOf($class, $result, $name);
+                self::assertShape($name, $result, $expect['result'] ?? $expect);
+                self::assertSame($case['body'], $result->raw, "{$name}: raw is the untouched wire object");
             }
-            foreach ($expect['absentIn'] ?? [] as $object => $members) {
-                foreach ($members as $member) {
-                    if (in_array($member, self::HELD_IN[$object] ?? [], true)) {
-                        self::assertSame(
-                            '',
-                            $result->{self::camel($object)}->{self::camel($member)},
-                            "{$name}: {$object}.{$member} is held at string, so reads ''",
-                        );
-                        self::assertArrayNotHasKey(
-                            $member,
-                            $result->raw[$object],
-                            "{$name}: {$object}.{$member} must be absent from the answer",
-                        );
-                        continue;
-                    }
-                    self::assertNull(
-                        $result->{self::camel($object)}->{self::camel($member)},
-                        "{$name}: {$object}.{$member} must be ABSENT",
-                    );
-                }
+            self::assertSame(
+                array_fill(0, $expect['httpRequests'] ?? 1, $path),
+                $stub->calls,
+                "{$name}: what reached the stub",
+            );
+        }
+        // The raising cases are 5 of the corpus's 14: a suite that skips `raises` would pass without them.
+        self::assertGreaterThanOrEqual(6, $raised, 'every capped case raised, the repeated one twice');
+    }
+
+    /**
+     * What an answer holds, by the corpus's `present`, `objects`, `empty`, `absent` and `absentIn`.
+     *
+     * @param array<string, mixed> $expect
+     */
+    private static function assertShape(string $name, object $result, array $expect): void
+    {
+        foreach ($expect['present'] as $key => $value) {
+            self::assertSame($value, $result->{self::camel($key)}, "{$name}: {$key}");
+        }
+        foreach ($expect['objects'] as $key) {
+            $value = $result->{self::camel($key)};
+            self::assertNotNull($value, "{$name}: {$key} must be present");
+            $empty = is_array($value) ? $value === [] : (method_exists($value, 'isEmpty') && $value->isEmpty());
+            self::assertSame(in_array($key, $expect['empty'], true), $empty, "{$name}: {$key} empty");
+        }
+        foreach ($expect['absent'] as $key) {
+            self::assertNull($result->{self::camel($key)}, "{$name}: {$key} must be ABSENT, not false or empty");
+            self::assertArrayNotHasKey($key, $result->raw, "{$name}: {$key} must be absent from the answer");
+        }
+        foreach ($expect['absentIn'] ?? [] as $object => $members) {
+            foreach ($members as $member) {
+                self::assertNull(
+                    $result->{self::camel($object)}->{self::camel($member)},
+                    "{$name}: {$object}.{$member} must be ABSENT",
+                );
+                self::assertArrayNotHasKey($member, $result->raw[$object], "{$name}: {$object}.{$member}");
             }
-            self::assertSame($case['body'], $result->raw, "{$name}: raw is the untouched wire object");
-            self::assertSame([$path], $stub->calls, $name);
         }
     }
 
@@ -464,6 +447,51 @@ final class ConformanceTest extends TestCase
         }
         self::assertInstanceOf(Result::class, $got['1.1.1.1']);
         self::assertTrue($got['1.1.1.1']->isAnycast, 'the good address still answered');
+    }
+
+    /**
+     * A capped entry is that entry's `quota_exceeded`, with its answer as `result`, fresh and from the
+     * cache, and the batch returns with the rest answered. The stub serves `serve[<ip>]` as that
+     * address's entry.
+     */
+    public function testACappedBatchEntryRaisesAndTheBatchReturns(): void
+    {
+        $raised = 0;
+        foreach (['a-capped-entry-raises-and-the-batch-returns', 'a-capped-entry-cache-hit-raises-again'] as $name) {
+            $case = self::batchCase($name);
+            $served = self::batchBodies($name);
+            $routes = [];
+            foreach ($case['input'] as $ip) {
+                $routes[$ip] = Stub::ok($served[$ip] ?? Stub::answer($ip, ['is_anycast' => true]));
+            }
+            $stub = new Stub(Stub::lookups($routes));
+            $client = new Client(new Options(httpClient: $stub->client));
+
+            for ($n = 1; $n <= ($case['repeat'] ?? 1); $n++) {
+                $got = $client->lookupBatch($case['input']);
+
+                self::assertSame($case['expect']['keys'], array_keys($got), "{$name}: call {$n}");
+                foreach ($case['input'] as $ip) {
+                    if (!in_array($ip, $case['expect']['errorKeys'], true)) {
+                        self::assertInstanceOf(Result::class, $got[$ip], "{$name}: {$ip} is answered");
+                    }
+                }
+                foreach ($case['expect']['errorRaises'] as $ip => $raises) {
+                    $e = $got[$ip];
+                    self::assertInstanceOf(CapReachedException::class, $e, "{$name}: {$ip}, call {$n}");
+                    self::assertSame($raises['kind'], $e->kind->value, "{$name}: {$ip} kind");
+                    self::assertSame($raises['retryable'], $e->isRetryable(), "{$name}: {$ip} retryable");
+                    self::assertSame($raises['status'], $e->status, "{$name}: {$ip} status");
+                    self::assertSame($raises['message'], $e->getMessage(), "{$name}: {$ip} message");
+                    foreach ($case['expect']['errorResults'][$ip]['present'] as $key => $value) {
+                        self::assertSame($value, $e->result->{self::camel($key)}, "{$name}: {$ip} result.{$key}");
+                    }
+                    $raised++;
+                }
+            }
+            self::assertCount($case['expect']['httpRequests'], $stub->calls, "{$name}: what reached the stub");
+        }
+        self::assertSame(3, $raised, 'two calls of the second case and one of the first');
     }
 
     public function testACacheHitIssuesNoSecondRequest(): void
@@ -657,6 +685,27 @@ final class ConformanceTest extends TestCase
             $routes[$ip] = Stub::ok(Stub::answer($ip));
         }
         return Stub::lookups($routes);
+    }
+
+    /**
+     * A batch case's `serve` bodies decoded with objects, as they go on the wire, by address.
+     *
+     * @return array<string, object>
+     */
+    private static function batchBodies(string $name): array
+    {
+        $raw = json_decode(
+            (string) file_get_contents(__DIR__ . '/../testdata/testdata.json'),
+            false,
+            512,
+            JSON_THROW_ON_ERROR,
+        );
+        foreach ($raw->batch as $case) {
+            if ($case->name === $name) {
+                return (array) $case->serve;
+            }
+        }
+        self::fail("no batch fixture named {$name}");
     }
 
     /**
