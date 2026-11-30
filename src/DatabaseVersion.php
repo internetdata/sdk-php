@@ -38,10 +38,8 @@ final class DatabaseVersion
             id: $w->getId(),
             version: $w->getVersion(),
             summary: $w->getSummary(),
-            formats: array_map(static fn ($f) => $f->value, array_values($w->getFormats())),
-            sampleFormats: $w->getSampleFormats() === null
-                ? null
-                : array_map(static fn ($f) => $f->value, array_values($w->getSampleFormats())),
+            formats: array_values($w->getFormats()),
+            sampleFormats: $w->getSampleFormats() === null ? null : array_values($w->getSampleFormats()),
         );
     }
 }

@@ -422,6 +422,12 @@ final class ClientTest extends TestCase
         yield 'a version of "x"' => [Stub::LIST, $listing(['versions' => [['version' => 'x'] + $version]] + $family)];
         yield 'a version of 1.5' => [Stub::LIST, $listing(['versions' => [['version' => 1.5] + $version]] + $family)];
         yield 'a format of 1' => [Stub::LIST, $listing(['versions' => [['formats' => [1]] + $version]] + $family)];
+        // A vocabulary value the spec lacks is read as served from 3.1.0, a wrong type still refused.
+        yield 'a sample format of 1' => [Stub::LIST, $listing(['versions' => [['sample_formats' => [1]] + $version]] + $family)];
+        yield 'a standing of 1' => [Stub::LIST, $listing(['standing' => 1] + $family)];
+        yield 'a license type of 1' => [Stub::LIST, $listing(['license_type' => 1] + $family)];
+        yield 'an outcome of 1' => [Stub::DOWNLOADS, ['downloads' => [['outcome' => 1] + $download]]];
+        yield 'a checksum format of 1' => [Stub::CHECKSUM, ['id' => 'bogon_ip_v1', 'format' => 1, 'checksums' => $sums]];
         yield 'a version of 1' => [Stub::LIST, $listing(['versions' => [1]] + $family)];
         yield 'an open of "yes"' => [Stub::LIST, $listing(['open' => 'yes'] + $family)];
         yield 'an open of 1' => [Stub::LIST, $listing(['open' => 1] + $family)];

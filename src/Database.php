@@ -69,7 +69,7 @@ final class Database
             base: $w->getBase(),
             name: $w->getName(),
             summary: $w->getSummary(),
-            standing: $w->getStanding()->value,
+            standing: $w->getStanding(),
             licenseType: $w->getLicenseType(),
             starts: Dates::immutable($w->getStarts()),
             expires: Dates::immutable($w->getExpires()),

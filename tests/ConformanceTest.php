@@ -166,6 +166,41 @@ final class ConformanceTest extends TestCase
         self::assertSame($row['versions'][0]['id'], $version->id, 'a download takes the VERSION id');
     }
 
+    /**
+     * A value the API adds to a closed vocabulary in an answer (a tier, a standing,
+     * a license type, a format, an outcome) comes back as served, and the plan's
+     * name is read. Each `expect` key is a wire path through the answer.
+     */
+    public function testAVocabularyValueTheApiAddsComesBackAsServed(): void
+    {
+        $calls = [
+            'myEntitlement' => ['/api/v1/entitlement', static fn (Client $c) => $c->myEntitlement()],
+            'listDatabases' => [Stub::LIST, static fn (Client $c) => $c->database->list()],
+            'listDownloads' => [Stub::DOWNLOADS, static fn (Client $c) => $c->database->downloads()],
+        ];
+        $raw = json_decode((string) file_get_contents(__DIR__ . '/../testdata/testdata.json'), false, 512, JSON_THROW_ON_ERROR);
+        self::assertNotEmpty(self::$data['vocabulary']['cases']);
+        foreach (self::$data['vocabulary']['cases'] as $i => $case) {
+            [$path, $call] = $calls[$case['call']];
+            $stub = new Stub([$path => Stub::ok($raw->vocabulary->cases[$i]->answer)]);
+            $value = $call(self::client($stub));
+            foreach ($case['expect'] as $wirePath => $want) {
+                $got = $value;
+                foreach (explode('.', $wirePath) as $step) {
+                    if (is_array($got) && !ctype_digit($step)) {
+                        // A list call answers the list itself, not the object around it.
+                        continue;
+                    }
+                    // The wire's dataset_id is the public class's databaseId.
+                    $name = $step === 'dataset_id' ? 'databaseId' : self::camel($step);
+                    $got = is_array($got) ? $got[(int) $step] : $got->{$name};
+                }
+                self::assertSame($want, $got, "{$case['name']}: {$wirePath}");
+            }
+            self::assertCount(1, $stub->calls, "{$case['name']}: one request, not a retried failure");
+        }
+    }
+
     // A listing is the server's answer for one key at one moment. Anything the
     // client adds, drops or reorders is a claim about a catalog it cannot make.
     public function testAListingIsReturnedExactlyAsServed(): void

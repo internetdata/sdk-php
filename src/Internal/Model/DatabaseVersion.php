@@ -62,8 +62,8 @@ class DatabaseVersion implements ModelInterface, ArrayAccess, JsonSerializable
         'id' => 'string',
         'version' => 'int',
         'summary' => 'string',
-        'formats' => '\InternetData\Internal\Model\DatabaseFormat[]',
-        'sample_formats' => '\InternetData\Internal\Model\DatabaseFormat[]'
+        'formats' => 'string[]',
+        'sample_formats' => 'string[]'
     ];
 
     /**
@@ -388,7 +388,7 @@ class DatabaseVersion implements ModelInterface, ArrayAccess, JsonSerializable
     /**
      * Gets formats
      *
-     * @return \InternetData\Internal\Model\DatabaseFormat[]
+     * @return string[]
      */
     public function getFormats(): array
     {
@@ -398,7 +398,7 @@ class DatabaseVersion implements ModelInterface, ArrayAccess, JsonSerializable
     /**
      * Sets formats
      *
-     * @param \InternetData\Internal\Model\DatabaseFormat[] $formats The formats this version is built in. Asking for another is a 400, not a gap - the `_provider` catalogs are keyed by provider ID, so no MMDB exists for them.
+     * @param string[] $formats The formats this version is built in. Asking for another is a 400, not a gap - the `_provider` catalogs are keyed by provider ID, so no MMDB exists for them.
      *
      * @return $this
      */
@@ -415,7 +415,7 @@ class DatabaseVersion implements ModelInterface, ArrayAccess, JsonSerializable
     /**
      * Gets sample_formats
      *
-     * @return \InternetData\Internal\Model\DatabaseFormat[]|null
+     * @return string[]|null
      */
     public function getSampleFormats(): ?array
     {
@@ -425,7 +425,7 @@ class DatabaseVersion implements ModelInterface, ArrayAccess, JsonSerializable
     /**
      * Sets sample_formats
      *
-     * @param \InternetData\Internal\Model\DatabaseFormat[]|null $sample_formats The formats an evaluation sample is published in, if any.
+     * @param string[]|null $sample_formats The formats an evaluation sample is published in, if any.
      *
      * @return $this
      */

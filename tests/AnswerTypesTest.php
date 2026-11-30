@@ -242,9 +242,9 @@ final class AnswerTypesTest extends TestCase
                 array_replace(self::ENTITLEMENT, ['plan' => ['key' => 'max', 'tier' => 'max']]),
                 $entitlement,
             ],
-            'entitlement: a tier outside the spec' => [
+            'entitlement: a tier of 1' => [
                 '/api/v1/entitlement',
-                array_replace_recursive(self::ENTITLEMENT, ['plan' => ['tier' => 'gold']]),
+                array_replace_recursive(self::ENTITLEMENT, ['plan' => ['tier' => 1]]),
                 $entitlement,
             ],
             'entitlement: org_id absent' => [

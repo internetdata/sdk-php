@@ -60,7 +60,7 @@ class ChecksumsResponse implements ModelInterface, ArrayAccess, JsonSerializable
      */
     protected static array $openAPITypes = [
         'id' => 'string',
-        'format' => '\InternetData\Internal\Model\DatabaseFormat',
+        'format' => 'string',
         'checksums' => '\InternetData\Internal\Model\DbChecksums'
     ];
 
@@ -317,9 +317,9 @@ class ChecksumsResponse implements ModelInterface, ArrayAccess, JsonSerializable
     /**
      * Gets format
      *
-     * @return \InternetData\Internal\Model\DatabaseFormat
+     * @return string
      */
-    public function getFormat(): \InternetData\Internal\Model\DatabaseFormat
+    public function getFormat(): string
     {
         return $this->container['format'];
     }
@@ -327,11 +327,11 @@ class ChecksumsResponse implements ModelInterface, ArrayAccess, JsonSerializable
     /**
      * Sets format
      *
-     * @param \InternetData\Internal\Model\DatabaseFormat $format format
+     * @param string $format format
      *
      * @return $this
      */
-    public function setFormat(\InternetData\Internal\Model\DatabaseFormat $format): static
+    public function setFormat(string $format): static
     {
         if (is_null($format)) {
             throw new InvalidArgumentException('non-nullable format cannot be null');

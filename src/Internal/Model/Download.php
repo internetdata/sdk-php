@@ -355,14 +355,6 @@ class Download implements ModelInterface, ArrayAccess, JsonSerializable
         if ($this->container['outcome'] === null) {
             $invalidProperties[] = "'outcome' can't be null";
         }
-        $allowedValues = self::getOutcomeAllowableValues();
-        if (!is_null($this->container['outcome']) && !in_array($this->container['outcome'], $allowedValues, true)) {
-            $invalidProperties[] = sprintf(
-                "invalid value '%s' for 'outcome', must be one of '%s'",
-                $this->container['outcome'],
-                implode("', '", $allowedValues)
-            );
-        }
 
         if ($this->container['sample'] === null) {
             $invalidProperties[] = "'sample' can't be null";
@@ -475,16 +467,6 @@ class Download implements ModelInterface, ArrayAccess, JsonSerializable
     {
         if (is_null($outcome)) {
             throw new InvalidArgumentException('non-nullable outcome cannot be null');
-        }
-        $allowedValues = self::getOutcomeAllowableValues();
-        if (!in_array($outcome, $allowedValues, true)) {
-            throw new InvalidArgumentException(
-                sprintf(
-                    "Invalid value '%s' for 'outcome', must be one of '%s'",
-                    $outcome,
-                    implode("', '", $allowedValues)
-                )
-            );
         }
         $this->container['outcome'] = $outcome;
 

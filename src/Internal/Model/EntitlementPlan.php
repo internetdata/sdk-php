@@ -294,14 +294,6 @@ class EntitlementPlan implements ModelInterface, ArrayAccess, JsonSerializable
         if ($this->container['tier'] === null) {
             $invalidProperties[] = "'tier' can't be null";
         }
-        $allowedValues = self::getTierAllowableValues();
-        if (!is_null($this->container['tier']) && !in_array($this->container['tier'], $allowedValues, true)) {
-            $invalidProperties[] = sprintf(
-                "invalid value '%s' for 'tier', must be one of '%s'",
-                $this->container['tier'],
-                implode("', '", $allowedValues)
-            );
-        }
 
         return $invalidProperties;
     }
@@ -390,16 +382,6 @@ class EntitlementPlan implements ModelInterface, ArrayAccess, JsonSerializable
     {
         if (is_null($tier)) {
             throw new InvalidArgumentException('non-nullable tier cannot be null');
-        }
-        $allowedValues = self::getTierAllowableValues();
-        if (!in_array($tier, $allowedValues, true)) {
-            throw new InvalidArgumentException(
-                sprintf(
-                    "Invalid value '%s' for 'tier', must be one of '%s'",
-                    $tier,
-                    implode("', '", $allowedValues)
-                )
-            );
         }
         $this->container['tier'] = $tier;
 

@@ -63,7 +63,7 @@ class Database implements ModelInterface, ArrayAccess, JsonSerializable
         'base' => 'string',
         'name' => 'string',
         'summary' => 'string',
-        'standing' => '\InternetData\Internal\Model\Standing',
+        'standing' => 'string',
         'open' => 'bool',
         'license_type' => 'string',
         'starts' => '\DateTime',
@@ -358,14 +358,6 @@ class Database implements ModelInterface, ArrayAccess, JsonSerializable
         if ($this->container['license_type'] === null && !$this->isNullableSetToNull('license_type')) {
             $invalidProperties[] = "'license_type' is required";
         }
-        $allowedValues = self::getLicenseTypeAllowableValues();
-        if (!is_null($this->container['license_type']) && !in_array($this->container['license_type'], $allowedValues, true)) {
-            $invalidProperties[] = sprintf(
-                "invalid value '%s' for 'license_type', must be one of '%s'",
-                $this->container['license_type'],
-                implode("', '", $allowedValues)
-            );
-        }
 
         if ($this->container['starts'] === null && !$this->isNullableSetToNull('starts')) {
             $invalidProperties[] = "'starts' is required";
@@ -478,9 +470,9 @@ class Database implements ModelInterface, ArrayAccess, JsonSerializable
     /**
      * Gets standing
      *
-     * @return \InternetData\Internal\Model\Standing
+     * @return string
      */
-    public function getStanding(): \InternetData\Internal\Model\Standing
+    public function getStanding(): string
     {
         return $this->container['standing'];
     }
@@ -488,11 +480,11 @@ class Database implements ModelInterface, ArrayAccess, JsonSerializable
     /**
      * Sets standing
      *
-     * @param \InternetData\Internal\Model\Standing $standing standing
+     * @param string $standing standing
      *
      * @return $this
      */
-    public function setStanding(\InternetData\Internal\Model\Standing $standing): static
+    public function setStanding(string $standing): static
     {
         if (is_null($standing)) {
             throw new InvalidArgumentException('non-nullable standing cannot be null');
@@ -557,16 +549,6 @@ class Database implements ModelInterface, ArrayAccess, JsonSerializable
                 unset($nullablesSetToNull[$index]);
                 $this->setOpenAPINullablesSetToNull($nullablesSetToNull);
             }
-        }
-        $allowedValues = self::getLicenseTypeAllowableValues();
-        if (!is_null($license_type) && !in_array($license_type, $allowedValues, true)) {
-            throw new InvalidArgumentException(
-                sprintf(
-                    "Invalid value '%s' for 'license_type', must be one of '%s'",
-                    $license_type,
-                    implode("', '", $allowedValues)
-                )
-            );
         }
         $this->container['license_type'] = $license_type;
 

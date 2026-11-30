@@ -1,13 +1,13 @@
 """Opens the generated models' response enums, so a value the API adds reads as served.
 
-php-nextgen refuses a value outside the pinned spec while it deserializes an inline enum,
-in its setter, and again in `listInvalidProperties()`, which the transport walks after
-reading an answer. Either fails the whole call. This drops both checks for each enum named
-below, and fails the generation when either changed shape.
-
-Only the user agent's `verdict` is opened so far: an SDK that sends a user agent must not
-fail a lookup on a verdict the API adds. `tier`, `standing`, `license_type`, `outcome` and
-the formats still fail the call on a value outside the pinned spec.
+php-nextgen refuses a value outside the pinned spec while it deserializes: an inline enum
+(`tier`, `license_type`, `outcome`, `verdict`) in its setter, and again in
+`listInvalidProperties()`, which the transport walks after reading an answer, and a
+referenced one (`standing`, a format) because it is a native enum, which cannot hold another
+value. Each fails the whole call. This drops both checks for each inline enum and types the
+referenced members as strings, in the response models alone: `Model/DatabaseFormat` stays an
+enum, and the request side refuses a format outside it before the network. It fails the
+generation when a model changed shape.
 
     python3 scripts/open_enums.py src/Internal/Model
 """
@@ -17,9 +17,15 @@ import sys
 
 model = sys.argv[1]
 
+# The members typed as a native enum in an answer, by file.
+TYPED = {
+    "Database.php": ["Standing"],
+    "DatabaseVersion.php": ["DatabaseFormat"],
+    "ChecksumsResponse.php": ["DatabaseFormat"],
+}
 # The inline enums whose setter and listInvalidProperties() refuse a value outside the
 # pinned spec, by file.
-OPEN = {"UserAgentVerdict.php": 1}
+OPEN = {"Database.php": 1, "Download.php": 1, "EntitlementPlan.php": 1, "UserAgentVerdict.php": 1}
 
 SETTER = re.compile(
     r"\n {8}\$allowedValues = self::get\w+AllowableValues\(\);\n"
@@ -33,6 +39,16 @@ LISTED = re.compile(
 )
 
 opened = 0
+for name, enums in TYPED.items():
+    path = f"{model}/{name}"
+    text = open(path).read()
+    for enum in enums:
+        full = re.escape(f"\\InternetData\\Internal\\Model\\{enum}") + r"(?![A-Za-z0-9_])"
+        text, n = re.subn(full, "string", text)
+        if n == 0:
+            sys.exit(f"{path} no longer names {enum}: the model changed shape")
+        opened += 1
+    open(path, "w").write(text)
 for name, want in OPEN.items():
     path = f"{model}/{name}"
     text = open(path).read()
