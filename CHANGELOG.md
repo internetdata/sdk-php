@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 3.1.0 - 2026-11-30
+
+### Features
+
+- Hand back a vocabulary value the API adds as served ([`606077d`](https://github.com/internetdata/sdk-php/commit/606077dd754c70679536cc7d8b40e514a5ed7641))
+
+### Fixes
+
+- Spec 2026.11.29: the account endpoints take an OAuth token, members typed ([`f487d0d`](https://github.com/internetdata/sdk-php/commit/f487d0da153c3c89b1b51585954385518ae4f04b))
+
 ## 3.0.0 - 2026-11-29
 
 ### Breaking changes
