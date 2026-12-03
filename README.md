@@ -63,7 +63,9 @@ $domain->dns->mx;        // the records themselves, on a paid plan
 $domain->web->title;     // its home page's title, on a paid plan
 ```
 
-A paid plan also adds the network behind each of its addresses (`hosting`), the other domains on its first IPv4 address (`cohostedDomains`), and the domains whose home pages redirect or link to it (`redirects`, `backlinks`).
+A paid plan also adds the network behind each of its addresses (`hosting`), the other domains on its first IPv4 address (`reverseIp`), the domains using it as their nameserver or mail server (`reverseNs`, `reverseMx`), the company IP Company names by it (`company`), and the domains whose home pages redirect or link to it (`redirects`, `backlinks`). `reverseIp` replaces `cohostedDomains`, which is deprecated and served beside it until the next major version.
+
+An address's answer carries its `reverseIp` and an AS's its `reverseAsn`, each replacing the deprecated `hostedDomains` the same way.
 
 Unlike an address, an AS or a domain is never cached and has no batch. `lookup` takes an IP address alone, and refuses anything else as a `bad_request` before sending it.
 

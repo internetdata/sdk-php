@@ -9,6 +9,8 @@ use InternetData\Internal\Model\CohostedDomains as WireCohostedDomains;
 /**
  * From IP Hosted Domains: the other registered domains on the domain's first IPv4 address, how many
  * and the 10 most popular.
+ *
+ * @deprecated Read `DomainReverseIp`, the same object. It is served beside this until the next major version.
  */
 final class CohostedDomains
 {

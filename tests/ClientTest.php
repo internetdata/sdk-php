@@ -606,6 +606,9 @@ final class ClientTest extends TestCase
             'DomainHost' => 'DomainHost', 'CohostedDomains' => 'CohostedDomains', 'DomainWeb' => 'DomainWeb',
             'DomainWebLinks' => 'DomainWebLinks', 'DomainRedirects' => 'DomainRedirects',
             'DomainBacklinks' => 'DomainBacklinks',
+            'ReverseIp' => 'ReverseIp', 'ReverseAsn' => 'ReverseAsn', 'DomainReverseIp' => 'DomainReverseIp',
+            'DomainReverseNs' => 'DomainReverseNs', 'DomainReverseMx' => 'DomainReverseMx',
+            'DomainCompany' => 'DomainCompany',
             'Entitlement' => 'Entitlement', 'EntitlementApikey' => 'EntitlementApikey',
             'EntitlementPlan' => 'EntitlementPlan', 'EntitlementUsage' => 'EntitlementUsage',
         ];

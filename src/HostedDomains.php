@@ -8,6 +8,8 @@ use InternetData\Internal\Model\HostedDomains as WireHostedDomains;
 
 /**
  * From IP Hosted Domains: how many registered domains resolve to the address, and the 10 most popular.
+ *
+ * @deprecated Read `ReverseIp`, the same object. It is served beside this until the next major version.
  */
 final class HostedDomains
 {

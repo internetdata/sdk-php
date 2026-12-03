@@ -61,7 +61,11 @@ final class DomainResult
          * @var list<DomainHost>|null
          */
         public readonly ?array $hosting = null,
-        /** The other registered domains on its first IPv4 address. On a paid plan or a free key's full answers. */
+        /**
+         * The other registered domains on its first IPv4 address. On a paid plan or a free key's full answers.
+         *
+         * @deprecated Read `reverseIp`, the same object. It is served beside this until the next major version.
+         */
         public readonly ?CohostedDomains $cohostedDomains = null,
         /** What our crawl last read of its home page. On a paid plan or a free key's full answers. */
         public readonly ?DomainWeb $web = null,
@@ -69,6 +73,17 @@ final class DomainResult
         public readonly ?DomainRedirects $redirects = null,
         /** The registered domains whose home page links to it. On a paid plan or a free key's full answers. */
         public readonly ?DomainBacklinks $backlinks = null,
+        /**
+         * The other registered domains on its first IPv4 address, from Reverse IP. On a paid plan or a free
+         * key's full answers. It replaces `cohostedDomains`.
+         */
+        public readonly ?DomainReverseIp $reverseIp = null,
+        /** The registered domains using it as their nameserver, from Reverse NS. On a paid plan or a free key's full answers. */
+        public readonly ?DomainReverseNs $reverseNs = null,
+        /** The registered domains using it as their mail server, from Reverse MX. On a paid plan or a free key's full answers. */
+        public readonly ?DomainReverseMx $reverseMx = null,
+        /** The company IP Company names by the domain. On a paid plan or a free key's full answers. */
+        public readonly ?DomainCompany $company = null,
     ) {
     }
 
@@ -104,6 +119,10 @@ final class DomainResult
             web: $w->getWeb() === null ? null : DomainWeb::fromWire($w->getWeb()),
             redirects: $w->getRedirects() === null ? null : DomainRedirects::fromWire($w->getRedirects()),
             backlinks: $w->getBacklinks() === null ? null : DomainBacklinks::fromWire($w->getBacklinks()),
+            reverseIp: $w->getReverseIp() === null ? null : DomainReverseIp::fromWire($w->getReverseIp()),
+            reverseNs: $w->getReverseNs() === null ? null : DomainReverseNs::fromWire($w->getReverseNs()),
+            reverseMx: $w->getReverseMx() === null ? null : DomainReverseMx::fromWire($w->getReverseMx()),
+            company: $w->getCompany() === null ? null : DomainCompany::fromWire($w->getCompany()),
         );
     }
 }

@@ -94,7 +94,12 @@ final class AsnResult
          * @var list<int>|null
          */
         public readonly ?array $downstreams = null,
-        /** How many registered domains it hosts, and the 10 most popular. On a paid plan or a free key's full answers. */
+        /**
+         * How many registered domains it hosts, and the 10 most popular. On a paid plan or a free key's full
+         * answers.
+         *
+         * @deprecated Read `reverseAsn`, the same object. It is served beside this until the next major version.
+         */
         public readonly ?AsnHostedDomains $hostedDomains = null,
         /**
          * On every answer to a key: `false` while the answer has every field, `true` once its
@@ -102,6 +107,11 @@ final class AsnResult
          * raises `CapReachedException`, which carries this result.
          */
         public readonly ?bool $capReached = null,
+        /**
+         * How many registered domains it hosts, and the 10 most popular, from Reverse ASN. On a paid plan or
+         * a free key's full answers. It replaces `hostedDomains`.
+         */
+        public readonly ?ReverseAsn $reverseAsn = null,
     ) {
     }
 
@@ -148,6 +158,7 @@ final class AsnResult
             hostedDomains: $w->getHostedDomains() === null
                 ? null
                 : AsnHostedDomains::fromWire($w->getHostedDomains()),
+            reverseAsn: $w->getReverseAsn() === null ? null : ReverseAsn::fromWire($w->getReverseAsn()),
         );
     }
 }

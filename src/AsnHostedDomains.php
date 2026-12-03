@@ -8,6 +8,8 @@ use InternetData\Internal\Model\AsnHostedDomains as WireAsnHostedDomains;
 
 /**
  * From ASN Hosted Domains: how many registered domains the AS hosts, and the 10 most popular.
+ *
+ * @deprecated Read `ReverseAsn`, the same object. It is served beside this until the next major version.
  */
 final class AsnHostedDomains
 {

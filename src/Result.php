@@ -131,7 +131,12 @@ final class Result
         public readonly ?Company $company = null,
         /** Where to report abuse from the address. On a paid plan or a free key's full answers. */
         public readonly ?AbuseContact $abuse = null,
-        /** How many registered domains resolve to the address, and the 10 most popular. On a paid plan or a free key's full answers. */
+        /**
+         * How many registered domains resolve to the address, and the 10 most popular. On a paid plan or a
+         * free key's full answers.
+         *
+         * @deprecated Read `reverseIp`, the same object. It is served beside this until the next major version.
+         */
         public readonly ?HostedDomains $hostedDomains = null,
         /**
          * The response exactly as it came off the wire, with its original names.
@@ -152,6 +157,11 @@ final class Result
          * out. Only on an answer to a lookup that sent one, with every field.
          */
         public readonly ?UserAgentVerdict $userAgent = null,
+        /**
+         * How many registered domains resolve to the address, and the 10 most popular, from Reverse IP.
+         * On a paid plan or a free key's full answers. It replaces `hostedDomains`.
+         */
+        public readonly ?ReverseIp $reverseIp = null,
     ) {
     }
 
@@ -222,6 +232,7 @@ final class Result
             isBot: $w->getIsBot(),
             bot: $w->getBot() === null ? null : BotDetail::fromWire($w->getBot()),
             userAgent: $w->getUserAgent() === null ? null : UserAgentVerdict::fromWire($w->getUserAgent()),
+            reverseIp: $w->getReverseIp() === null ? null : ReverseIp::fromWire($w->getReverseIp()),
         );
     }
 }

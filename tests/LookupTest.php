@@ -275,6 +275,80 @@ final class LookupTest extends TestCase
         );
     }
 
+    // `reverse_ip`, `reverse_asn`, `reverse_ns`, `reverse_mx` and a domain's `company` come back whole on
+    // their camelCase names, and the deprecated twins served beside them read as before.
+    public function testTheReverseMembersAndACompanyComeBackWholeBesideTheirDeprecatedTwins(): void
+    {
+        $address = ['total' => 23427, 'domains' => ['vetusware.com', 'imgup.net']];
+        $asn = ['total' => 51759, 'domains' => ['fotopedia.com']];
+        $cohosted = ['ip' => '192.0.2.10', 'total' => 3, 'domains' => ['example.net', 'example.org']];
+        $stub = new Stub([
+            ...Stub::lookups(['104.21.48.1' => Stub::ok(Stub::answer('104.21.48.1', [
+                'reverse_ip' => $address, 'hosted_domains' => $address,
+            ]))]),
+            '/asn/9009' => Stub::ok(self::ASN_BODY + ['reverse_asn' => $asn, 'hosted_domains' => $asn]),
+            '/domain/example.com' => Stub::ok(self::DOMAIN_BODY + [
+                'reverse_ip' => $cohosted,
+                'cohosted_domains' => $cohosted,
+                'reverse_ns' => ['total' => 2, 'domains' => ['example.net', 'example.org']],
+                'reverse_mx' => ['total' => 0, 'domains' => []],
+                'company' => ['name' => 'Example Corp', 'domain' => 'example.com', 'type' => 'business', 'country' => 'US'],
+            ]),
+        ]);
+        $client = new Client(new Options(apiKey: 'k', httpClient: $stub->client));
+
+        $ip = $client->lookup('104.21.48.1');
+        self::assertInstanceOf(\InternetData\ReverseIp::class, $ip->reverseIp);
+        self::assertSame([23427, ['vetusware.com', 'imgup.net']], [$ip->reverseIp->total, $ip->reverseIp->domains]);
+        self::assertSame([$ip->hostedDomains?->total, $ip->hostedDomains?->domains], [23427, ['vetusware.com', 'imgup.net']]);
+
+        $as = $client->lookupAsn(9009);
+        self::assertInstanceOf(\InternetData\ReverseAsn::class, $as->reverseAsn);
+        self::assertSame([51759, ['fotopedia.com']], [$as->reverseAsn->total, $as->reverseAsn->domains]);
+        self::assertSame([51759, ['fotopedia.com']], [$as->hostedDomains?->total, $as->hostedDomains?->domains]);
+
+        $domain = $client->lookupDomain('example.com');
+        self::assertSame(
+            ['192.0.2.10', 3, ['example.net', 'example.org']],
+            [$domain->reverseIp?->ip, $domain->reverseIp?->total, $domain->reverseIp?->domains],
+        );
+        self::assertSame(
+            ['192.0.2.10', 3, ['example.net', 'example.org']],
+            [$domain->cohostedDomains?->ip, $domain->cohostedDomains?->total, $domain->cohostedDomains?->domains],
+        );
+        self::assertSame([2, ['example.net', 'example.org']], [$domain->reverseNs?->total, $domain->reverseNs?->domains]);
+        self::assertSame([0, []], [$domain->reverseMx?->total, $domain->reverseMx?->domains]);
+        self::assertSame(
+            ['Example Corp', 'example.com', 'business', 'US'],
+            [$domain->company?->name, $domain->company?->domain, $domain->company?->type, $domain->company?->country],
+        );
+    }
+
+    public function testTheNewMembersLeftOutOfAnAnswerStayNull(): void
+    {
+        $stub = new Stub([
+            ...Stub::lookups(['9.9.9.1' => Stub::ok(Stub::answer('9.9.9.1'))]),
+            '/asn/9009' => Stub::ok(self::ASN_BODY),
+            '/domain/example.com' => Stub::ok(self::DOMAIN_BODY),
+        ]);
+        $client = new Client(new Options(httpClient: $stub->client));
+
+        self::assertNull($client->lookup('9.9.9.1')->reverseIp);
+        self::assertNull($client->lookupAsn(9009)->reverseAsn);
+        $domain = $client->lookupDomain('example.com');
+        foreach (['reverseIp', 'reverseNs', 'reverseMx', 'company'] as $property) {
+            self::assertNull($domain->{$property}, "domain {$property} left out must stay null");
+        }
+    }
+
+    public function testABogonAnswerHasAnEmptyReverseIpBesideItsHostedDomains(): void
+    {
+        $bogon = (new Client(new Options(httpClient: (new Stub())->client)))->lookup('10.0.0.1');
+
+        self::assertSame([0, []], [$bogon->reverseIp?->total, $bogon->reverseIp?->domains]);
+        self::assertSame([0, []], [$bogon->hostedDomains?->total, $bogon->hostedDomains?->domains]);
+    }
+
     public function testBatchConcurrencyIsConfigurablePerCall(): void
     {
         $stub = self::addressStub();

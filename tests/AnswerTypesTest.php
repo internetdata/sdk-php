@@ -119,6 +119,13 @@ final class AnswerTypesTest extends TestCase
             'hosted_domains.domains "x"' => $lookup(['hosted_domains' => ['total' => 1, 'domains' => 'x']]),
             'hosted_domains.domains [1]' => $lookup(['hosted_domains' => ['total' => 1, 'domains' => [1]]]),
             'hosted_domains.domains [null]' => $lookup(['hosted_domains' => ['total' => 1, 'domains' => [null]]]),
+            'reverse_ip "x"' => $lookup(['reverse_ip' => 'x']),
+            'reverse_ip as a list' => $lookup(['reverse_ip' => ['x']]),
+            'reverse_ip without total' => $lookup(['reverse_ip' => ['domains' => []]]),
+            'reverse_ip.total "4"' => $lookup(['reverse_ip' => ['total' => '4']]),
+            'reverse_ip.domains "x"' => $lookup(['reverse_ip' => ['total' => 1, 'domains' => 'x']]),
+            'reverse_ip.domains [1]' => $lookup(['reverse_ip' => ['total' => 1, 'domains' => [1]]]),
+            'reverse_ip.domains [null]' => $lookup(['reverse_ip' => ['total' => 1, 'domains' => [null]]]),
             'cap_reached "true"' => $lookup(['cap_reached' => 'true']),
         ];
     }
@@ -153,6 +160,12 @@ final class AnswerTypesTest extends TestCase
             'AS: hosted_domains without total' => ['/asn/9009', self::ASN + ['hosted_domains' => ['domains' => []]], $asn],
             'AS: hosted_domains.domains [1]' => [
                 '/asn/9009', self::ASN + ['hosted_domains' => ['total' => 1, 'domains' => [1]]], $asn,
+            ],
+            'AS: reverse_asn "x"' => ['/asn/9009', self::ASN + ['reverse_asn' => 'x'], $asn],
+            'AS: reverse_asn without total' => ['/asn/9009', self::ASN + ['reverse_asn' => ['domains' => []]], $asn],
+            'AS: reverse_asn.total "4"' => ['/asn/9009', self::ASN + ['reverse_asn' => ['total' => '4']], $asn],
+            'AS: reverse_asn.domains [1]' => [
+                '/asn/9009', self::ASN + ['reverse_asn' => ['total' => 1, 'domains' => [1]]], $asn,
             ],
             'AS: a prefix without its size' => ['/asn/9009', self::ASN + ['prefixes' => [[
                 'prefix' => '146.70.116.0/24', 'peer_count' => 1, 'rpki_status' => 'valid',
@@ -199,6 +212,50 @@ final class AnswerTypesTest extends TestCase
             ]], $domain],
             'domain: cohosted_domains.domains [1]' => ['/domain/example.com', self::DOMAIN + ['cohosted_domains' => [
                 'ip' => '192.0.2.10', 'total' => 1, 'domains' => [1],
+            ]], $domain],
+            'domain: reverse_ip "x"' => ['/domain/example.com', self::DOMAIN + ['reverse_ip' => 'x'], $domain],
+            'domain: reverse_ip.total "3"' => ['/domain/example.com', self::DOMAIN + ['reverse_ip' => [
+                'ip' => '192.0.2.10', 'total' => '3', 'domains' => [],
+            ]], $domain],
+            'domain: reverse_ip without its ip' => ['/domain/example.com', self::DOMAIN + ['reverse_ip' => [
+                'total' => 3, 'domains' => [],
+            ]], $domain],
+            'domain: reverse_ip without its domains' => ['/domain/example.com', self::DOMAIN + ['reverse_ip' => [
+                'ip' => '192.0.2.10', 'total' => 3,
+            ]], $domain],
+            'domain: reverse_ip.domains [1]' => ['/domain/example.com', self::DOMAIN + ['reverse_ip' => [
+                'ip' => '192.0.2.10', 'total' => 1, 'domains' => [1],
+            ]], $domain],
+            'domain: reverse_ns "3"' => ['/domain/example.com', self::DOMAIN + ['reverse_ns' => '3'], $domain],
+            'domain: reverse_ns.total "3"' => [
+                '/domain/example.com', self::DOMAIN + ['reverse_ns' => ['total' => '3', 'domains' => []]], $domain,
+            ],
+            'domain: reverse_ns without its domains' => [
+                '/domain/example.com', self::DOMAIN + ['reverse_ns' => ['total' => 3]], $domain,
+            ],
+            'domain: reverse_ns.domains [1]' => [
+                '/domain/example.com', self::DOMAIN + ['reverse_ns' => ['total' => 1, 'domains' => [1]]], $domain,
+            ],
+            'domain: reverse_mx "3"' => ['/domain/example.com', self::DOMAIN + ['reverse_mx' => '3'], $domain],
+            'domain: reverse_mx without its total' => [
+                '/domain/example.com', self::DOMAIN + ['reverse_mx' => ['domains' => []]], $domain,
+            ],
+            'domain: reverse_mx.total 1.5' => [
+                '/domain/example.com', self::DOMAIN + ['reverse_mx' => ['total' => 1.5, 'domains' => []]], $domain,
+            ],
+            'domain: reverse_mx.domains [null]' => [
+                '/domain/example.com', self::DOMAIN + ['reverse_mx' => ['total' => 1, 'domains' => [null]]], $domain,
+            ],
+            'domain: company "x"' => ['/domain/example.com', self::DOMAIN + ['company' => 'x'], $domain],
+            'domain: company {}' => ['/domain/example.com', self::DOMAIN + ['company' => new \stdClass()], $domain],
+            'domain: company without its country' => ['/domain/example.com', self::DOMAIN + ['company' => [
+                'name' => '', 'domain' => '', 'type' => '',
+            ]], $domain],
+            'domain: company.name null' => ['/domain/example.com', self::DOMAIN + ['company' => [
+                'name' => null, 'domain' => '', 'type' => '', 'country' => '',
+            ]], $domain],
+            'domain: company.type 1' => ['/domain/example.com', self::DOMAIN + ['company' => [
+                'name' => '', 'domain' => '', 'type' => 1, 'country' => '',
             ]], $domain],
             'domain: web as a list' => ['/domain/example.com', self::DOMAIN + ['web' => []], $domain],
             'domain: web without last_seen' => ['/domain/example.com', self::DOMAIN + ['web' => [
