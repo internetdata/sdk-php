@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 3.2.0 - 2026-12-03
+
+### Features
+
+- Add reverse_ip, reverse_asn, reverse_ns, reverse_mx and a domain's company; deprecate hosted_domains and cohosted_domains ([`95bb4b8`](https://github.com/internetdata/sdk-php/commit/95bb4b8c3ae61b6fe42a9b08c3fb77e063507756))
+
 ## 3.1.0 - 2026-11-30
 
 ### Features
