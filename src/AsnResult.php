@@ -27,29 +27,28 @@ final class AsnResult
         public readonly string $allocated,
         /** Its operator's domain. */
         public readonly string $domain,
-        /** The kind of network it runs. On a paid plan or a free key's full answers. */
+        /** The kind of network it runs. On a paid plan. */
         public readonly ?string $type = null,
-        /** IPv4 addresses it announces. On a paid plan or a free key's full answers. */
+        /** IPv4 addresses it announces. On a paid plan. */
         public readonly ?int $numIps = null,
-        /** IPv4 prefixes it announces. On a paid plan or a free key's full answers. */
+        /** IPv4 prefixes it announces. On a paid plan. */
         public readonly ?int $numPrefixes4 = null,
-        /** IPv6 prefixes it announces. On a paid plan or a free key's full answers. */
+        /** IPv6 prefixes it announces. On a paid plan. */
         public readonly ?int $numPrefixes6 = null,
-        /** Its announcements RPKI calls valid. On a paid plan or a free key's full answers. */
+        /** Its announcements RPKI calls valid. On a paid plan. */
         public readonly ?int $rpkiValid = null,
-        /** Its announcements RPKI calls invalid. On a paid plan or a free key's full answers. */
+        /** Its announcements RPKI calls invalid. On a paid plan. */
         public readonly ?int $rpkiInvalid = null,
-        /** Its announcements with no RPKI record. On a paid plan or a free key's full answers. */
+        /** Its announcements with no RPKI record. On a paid plan. */
         public readonly ?int $rpkiNotFound = null,
         /**
-         * Its ASN Whois record, every column, empty where the registry states nothing. On a paid plan
-         * or a free key's full answers.
+         * Its ASN Whois record, every column, empty where the registry states nothing. On a paid plan.
          *
          * @var array<string, string>|null
          */
         public readonly ?array $whois = null,
         /**
-         * What it announces, IPv4 then IPv6, up to 20000 a family. On a paid plan or a free key's full answers.
+         * What it announces, IPv4 then IPv6, up to 20000 a family. On a paid plan.
          *
          * @var list<AsnPrefix>|null
          */
@@ -62,54 +61,52 @@ final class AsnResult
         public readonly array $raw = [],
         /**
          * Its rank in ASN Extended by customer cone, 1 the largest; `0` for an AS seen in no AS
-         * path. On a paid plan or a free key's full answers.
+         * path. On a paid plan.
          */
         public readonly ?int $rank = null,
         /**
-         * Whether it is one of the transit-free networks at the top of the hierarchy. On a paid plan
-         * or a free key's full answers.
+         * Whether it is one of the transit-free networks at the top of the hierarchy. On a paid plan.
          */
         public readonly ?bool $tier1 = null,
-        /** How many AS numbers it gets transit from. On a paid plan or a free key's full answers. */
+        /** How many AS numbers it gets transit from. On a paid plan. */
         public readonly ?int $numUpstreams = null,
         /**
-         * Those AS numbers, ascending, up to 20000. On a paid plan or a free key's full answers.
+         * Those AS numbers, ascending, up to 20000. On a paid plan.
          *
          * @var list<int>|null
          */
         public readonly ?array $upstreams = null,
-        /** How many AS numbers it exchanges its own and its customers' routes with. On a paid plan or a free key's full answers. */
+        /** How many AS numbers it exchanges its own and its customers' routes with. On a paid plan. */
         public readonly ?int $numPeers = null,
         /**
-         * Those AS numbers, ascending, up to 20000. On a paid plan or a free key's full answers.
+         * Those AS numbers, ascending, up to 20000. On a paid plan.
          *
          * @var list<int>|null
          */
         public readonly ?array $peers = null,
-        /** How many AS numbers it provides transit to. On a paid plan or a free key's full answers. */
+        /** How many AS numbers it provides transit to. On a paid plan. */
         public readonly ?int $numDownstreams = null,
         /**
-         * Those AS numbers, ascending, up to 20000. On a paid plan or a free key's full answers.
+         * Those AS numbers, ascending, up to 20000. On a paid plan.
          *
          * @var list<int>|null
          */
         public readonly ?array $downstreams = null,
         /**
-         * How many registered domains it hosts, and the 10 most popular. On a paid plan or a free key's full
-         * answers.
+         * How many registered domains it hosts, and the 10 most popular. On a paid plan.
          *
          * @deprecated Read `reverseAsn`, the same object. It is served beside this until the next major version.
          */
         public readonly ?AsnHostedDomains $hostedDomains = null,
         /**
-         * On every answer to a key: `false` while the answer has every field, `true` once its
-         * organization's allowance is used up and the answer has the basics. A lookup with it true
-         * raises `CapReachedException`, which carries this result.
+         * On every answer, `false`: a key past its organization's quota, or a paid key's overage cap,
+         * is refused with a `429` rather than answered, and the member stays for the clients that read
+         * it. An answer with it true (none today) raises `CapReachedException`, which carries this result.
          */
         public readonly ?bool $capReached = null,
         /**
-         * How many registered domains it hosts, and the 10 most popular, from Reverse ASN. On a paid plan or
-         * a free key's full answers. It replaces `hostedDomains`.
+         * How many registered domains it hosts, and the 10 most popular, from Reverse ASN. On a paid plan. It
+         * replaces `hostedDomains`.
          */
         public readonly ?ReverseAsn $reverseAsn = null,
     ) {

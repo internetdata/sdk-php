@@ -40,7 +40,7 @@ final class LookupTest extends TestCase
         'mobproxy' => 'mobproxy', 'pubproxy' => 'pubproxy', 'hosting' => 'hosting', 'cdn' => 'cdn',
         'carrier' => 'carrier', 'satellite' => 'satellite', 'ssh' => 'ssh', 'smtp' => 'smtp', 'web' => 'web',
         'dns_resolver' => 'dnsResolver', 'bittorrent' => 'bittorrent', 'whois' => 'whois', 'rwhois' => 'rwhois',
-        'hosted_domains' => 'hostedDomains',
+        'hosted_domains' => 'hostedDomains', 'reverse_ip' => 'reverseIp',
     ];
 
     /** @return iterable<string, array{string}> */
@@ -69,8 +69,8 @@ final class LookupTest extends TestCase
             self::assertArrayNotHasKey($wire, $result->raw);
         }
         self::assertNull($result->location->city);
-        // The address's company and abuse contact are a free key's full answers' or a paid plan's:
-        // without a key the answer has neither, and each reads null, as do the eight flags and the AS's type.
+        // The address's company and abuse contact are a paid plan's: without a key the answer
+        // has neither, and each reads null, as do the eight flags and the AS's type.
         self::assertArrayNotHasKey('company', $result->raw);
         self::assertArrayNotHasKey('abuse', $result->raw);
         self::assertNull($result->company);

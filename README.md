@@ -17,21 +17,7 @@ Requires PHP 8.2 or newer. Everything is typed, and the fields a plan leaves out
 
 ## Usage
 
-**No API key needed to try it.** A lookup without a key answers the basics: the Tor, relay and anycast flags, `location`, `asn` and `hostname`. The address's `company` and its `abuse` contact are not among them: they come with a free key's full answers or a paid plan, and read `null` without one. A free key answers every field on its organization's first lookups each UTC day, then a lookup raises `CapReachedException`, [below](#a-capped-answer-raises).
-
-```php
-use InternetData\Client;
-
-$client = new Client();
-
-$result = $client->lookup('146.70.116.130');
-echo $result->location->country;   // AT
-echo $result->asn->name;           // M247 Europe SRL
-```
-
-### With an API key
-
-A paid plan answers every field: the address's company and abuse contact, the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags as well, the detail behind each flag, the AS's type, the city, both Whois records and how many domains an address hosts. Its quotas differ only in how many lookups they include, and a free key answers every field on its organization's first lookups each UTC day, then a lookup raises `CapReachedException` with the basics. Create a key in the [console](https://app.internetdata.io), then pass it in:
+**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`, an AS's registry row, and a domain's registration and record-type flags. Past the quota, each lookup raises `quota_exceeded` until the quota resets. The Data plan answers every field, the company and its abuse contact, the VPN and proxy flags, the city, WHOIS, the services and a domain's records among them, at the volume you need ([pricing](https://internetdata.io/pricing)).
 
 ```php
 use InternetData\Client;
@@ -39,6 +25,16 @@ use InternetData\Options;
 
 $client = new Client(new Options(apiKey: getenv('INTERNETDATA_API_KEY') ?: null));
 
+$result = $client->lookup('146.70.116.130');
+echo $result->location->country;   // AT
+echo $result->asn->name;           // M247 Europe SRL
+```
+
+### On a paid plan
+
+A paid plan answers every field: the address's company and abuse contact, the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags as well, the detail behind each flag, the AS's type, the city, both Whois records and how many domains an address hosts. The same call then carries them:
+
+```php
 $result = $client->lookup('146.70.116.130');
 $result->company?->name;       // 'M247 LTD Vienna Infrastructure', on a paid plan
 $result->abuse?->email;        // 'abuse@m247.ro', on a paid plan
@@ -76,7 +72,7 @@ $result = $client->myIp();
 echo $result->ip;   // the address we saw this call come from
 ```
 
-Same answer `lookup` would give for that address, and the same cost against your allowance. It is deliberately not cached: which address you are is the whole question, and a machine that moves between networks would otherwise be told where it used to be.
+Same answer `lookup` would give for that address, and the same cost against your quota. It is deliberately not cached: which address you are is the whole question, and a machine that moves between networks would otherwise be told where it used to be.
 
 ### Your plan and usage
 
@@ -85,10 +81,10 @@ $acct = $client->myEntitlement();
 echo $acct->plan->key;          // the plan your organization is on
 echo $acct->plan->name;         // its name to show, "Free" on free
 echo $acct->usage->requests;    // 580
-echo $acct->usage->windowEnd->format('c');   // when the allowance resets
+echo $acct->usage->windowEnd->format('c');   // when the quota resets
 ```
 
-Usage counts against the anniversary of your subscription on a paid plan, not the calendar month and not the billing period; it is the same number a lookup is gated on. `hardLimit` is `null` on an uncapped plan, which is not the same as zero.
+Usage counts against your organization's quota, from `windowStart` to `windowEnd`: the same number a lookup is gated on. `hardLimit` is where answers stop (on the free plan, the quota); `null` means never, the normal state of a paid plan with no overage cap, which is not the same as zero.
 
 ### Batch lookup
 
@@ -108,7 +104,7 @@ foreach ($results as $ip => $result) {
 }
 ```
 
-Results are keyed by address, in the order you first listed each one, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own. An address whose answer is capped carries a `CapReachedException`, with its `result`, [below](#a-capped-answer-raises).
+Results are keyed by address, in the order you first listed each one, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own. An address past the organization's quota carries a `quota_exceeded` error as its value, and one whose answer carries `capReached` true (none does today) a `CapReachedException`, with its `result`, [below](#a-spent-quota).
 
 There's no limit on how many addresses you pass. How many chunks are in flight at once, how many times a failed chunk is retried, and how long each attempt may take are configurable per call:
 
@@ -118,7 +114,7 @@ $results = $client->lookupBatch($manyIps, ['concurrency' => 4, 'retries' => 4, '
 
 ### Is that crawler really who it says?
 
-Pass the `User-Agent` of the request you are deciding on, and with every field (a paid plan, or a free key's full answers) the answer says whose bot it names and whether this address bears that out: `verified`, `spoofed`, `unverifiable` or `not_bot`. An answer with the basics never carries it, and `userAgent` is then null. A batch takes one agent per address, keyed as you pass the address:
+Pass the `User-Agent` of the request you are deciding on, and on a paid plan the answer says whose bot it names and whether this address bears that out: `verified`, `spoofed`, `unverifiable` or `not_bot`. A free key's answer never carries it, and `userAgent` is then null. A batch takes one agent per address, keyed as you pass the address:
 
 ```php
 $result = $client->lookup('66.249.66.1', ['userAgent' => $_SERVER['HTTP_USER_AGENT'] ?? '']);
@@ -139,7 +135,7 @@ $results = $client->lookupBatch(['66.249.66.1', '146.70.116.130'], [
 Answers are cached by default, so repeat lookups of the same address are free:
 
 ```php
-$client = new Client();
+$client = new Client(new Options(apiKey: getenv('INTERNETDATA_API_KEY') ?: null));
 
 $result = $client->lookup('146.70.116.130');   // API request
 $result2 = $client->lookup('146.70.116.130');  // no API request, result was cached
@@ -148,11 +144,11 @@ $result2 = $client->lookup('146.70.116.130');  // no API request, result was cac
 You can change the default cache variables (max size, TTL in seconds, etc) on initialization, or even disable it:
 
 ```php
-$client = new Client(new Options(cacheMaxSize: 50_000, cacheTtlSeconds: 6 * 60 * 60));
-$clientNoCache = new Client(new Options(cache: false));
+$client = new Client(new Options(apiKey: $key, cacheMaxSize: 50_000, cacheTtlSeconds: 6 * 60 * 60));
+$clientNoCache = new Client(new Options(apiKey: $key, cache: false));
 ```
 
-A capped answer is cached for a minute at most, in memory and in a `cacheStore`, so the next day's full answers or a raised cap reach you within a minute. It is cached all the same, and every hit raises again, so a busy capped address costs one request a minute.
+An answer that carries `capReached` true (none does today) is cached for a minute at most, in memory and in a `cacheStore`, and every hit raises again.
 
 The cache lives on the client instance, so how much it buys you depends on how long that instance lives. A worker, a queue consumer or a long-running server gets the full benefit. Under PHP-FPM or mod_php the client is built for every request, so give it a PSR-16 cache that outlives the request, such as your framework's:
 
@@ -203,34 +199,36 @@ try {
 
 `kind` is one of `bad_request`, `unauthorized`, `forbidden`, `rate_limited`, `quota_exceeded`, `server_error` or `network`. The message is the API's own, and a database call's is its result code, so a refusal says which refusal it was: `NOT_LICENSED` and `LICENSE_EXPIRED` are both a `forbidden`, and only one of them is fixed by renewing.
 
-Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; but a 429 without `Retry-After` is `quota_exceeded`, which the library never retries. A lookup without a key gets one once its address's lookups for the UTC day are used, with the message that a free key answers past it, and so can a proxy in between; a key past its organization's allowance gets a 200 with `capReached` true instead, which raises `CapReachedException`, [below](#a-capped-answer-raises). The database API has no quota, so you won't see `quota_exceeded` from it.
+Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; but a 429 without `Retry-After` is `quota_exceeded`: the organization's quota is spent (or a paid key's overage cap is reached), and it lasts until the quota resets, so the library never retries it. A proxy in between can send one too. The database API has no quota, so you won't see `quota_exceeded` from it.
 
-### A capped answer raises
+### A spent quota
 
-A key past its organization's allowance, a free key's full lookups for the UTC day or a paid key's quota and overage cap, gets the basics with `cap_reached` true instead of an error. The SDK does not let that pass for an answer: the lookup raises `CapReachedException`, whose kind is `quota_exceeded`, which is never retried, and whose `result` is the answer with the basics:
+The API answers a spent quota with a `429`, raised as `quota_exceeded`. An answer that carries `cap_reached` true (none does today) raises `CapReachedException`, kind `quota_exceeded`, with the answer as `result`, so an integration never runs on without the fields it was built on:
 
 ```php
 use InternetData\CapReachedException;
+use InternetData\ErrorKind;
 use InternetData\InternetDataException;
 
 try {
     $result = $client->lookup('146.70.116.130');
 } catch (CapReachedException $e) {
-    // This organization's lookups with every field are used up: $e->result has the basics.
-    $result = $e->result;
+    $result = $e->result;   // the answer that carried cap_reached
 } catch (InternetDataException $e) {
-    echo $e->kind->value, ' ', $e->isRetryable() ? 'retryable' : 'final', "\n";
+    if ($e->kind === ErrorKind::QuotaExceeded) {
+        // The quota is spent until it resets, and the library does not retry it.
+    }
 }
 ```
 
-The AS and domain lookups and `myIp` with a key raise it too, with an `AsnResult`, a `DomainResult` or a `Result`, and so does a cache hit. In a batch the address's value is the exception and the batch returns. A private or reserved address and a lookup without a key never raise, and no option turns it off: catching it is the way to carry on. Catch `InternetDataException` and test `$e->kind === ErrorKind::QuotaExceeded` to take this and a 429's spent allowance alike, which carries no `result`.
+The AS and domain lookups and `myIp` raise `CapReachedException` too, with an `AsnResult`, a `DomainResult` or a `Result`, and so does a cache hit. In a batch the address's value is the exception and the batch returns. A private or reserved address never raises, and no option turns it off: catching it is the way to carry on.
 
 ### Timeouts and retries
 
 Each attempt gives up after 30 seconds, and a transient failure is retried twice. Both can be changed for the client, and for a single lookup:
 
 ```php
-$client = new Client(new Options(timeout: 10, retries: 4));
+$client = new Client(new Options(apiKey: $key, timeout: 10, retries: 4));
 
 $result = $client->lookup('146.70.116.130', ['timeout' => 2.5, 'retries' => 0]);
 ```
@@ -334,8 +332,7 @@ foreach ($client->database->downloads(20) as $attempt) {
 A program running on the person's own machine can let them sign in with a browser and pick one of their API keys, instead of asking them to paste it:
 
 ```php
-$client = new Client();
-
+// $client is the Client built under Usage.
 $device = $client->oauth->deviceAuthorization('your-client-id', [
     'scope' => 'account.read apikeys.read apikeys.reveal',
 ]);
@@ -355,7 +352,7 @@ A denied sign-in throws `OauthAccessDeniedException` and a code that ran out `Oa
 An app that can take a browser redirect signs the person in there instead, with a PKCE pair made for that one sign-in:
 
 ```php
-$client = new Client();
+// $client is the Client built under Usage.
 $redirectUri = 'http://127.0.0.1:8765/callback';
 $pkce = $client->oauth->createPkce();
 
@@ -373,7 +370,7 @@ Check that `state` came back as you sent it before you exchange `code`, which wo
 An app with no client ID, and no client metadata document to use as one, registers itself, then signs in with the `clientId` it gets back as the client ID for `authorizationUrl` and `exchangeAuthorizationCode`:
 
 ```php
-$client = new Client();
+// $client is the Client built under Usage.
 $registration = $client->oauth->register(['http://127.0.0.1:8765/callback'], ['clientName' => 'Your App']);
 ```
 
@@ -381,16 +378,16 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-The basics leave out the address's company and abuse contact, the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags, the detail behind each flag but Tor's and relay's, the AS's type, the city, both Whois records and the hosted domains. A field your key does not include is `null`, which is not the same answer as `false`: `null` means "not in your plan", `false` means "checked, and no". That holds for every member, the eight flags `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent`, `asn->type`, `company` and `abuse` included: none reads `false`, `''` or an empty object when the answer leaves it out. Every answer to a key carries `capReached`, `false` while the answer has every field and `true` on the basics, which raises, [above](#a-capped-answer-raises).
+The free plan's answer leaves out the address's company and abuse contact, the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags, the detail behind each flag but Tor's and relay's, the AS's type, the city, both Whois records and the hosted domains. A field your key does not include is `null`, which is not the same answer as `false`: `null` means "not in your plan", `false` means "checked, and no". That holds for every member, the eight flags `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent`, `asn->type`, `company` and `abuse` included: none reads `false`, `''` or an empty object when the answer leaves it out. Every answer carries `capReached`, `false` today ([above](#a-spent-quota)).
 
 ```php
 $result->isVpn ?? false;          // when you only want the flag
-$result->isVpn === null;          // with the basics: not in your plan
-$result->isCarrier === null;      // with the basics: null, never false
-$result->company === null;        // with the basics: no company object
-$result->asn->type;               // null with the basics, never ''
-$result->location->city;          // null with the basics, never ''
-$result->capReached === false;    // an answer with every field, on a key
+$result->isVpn === null;          // on the free plan: not in your plan
+$result->isCarrier === null;      // on the free plan: null, never false
+$result->company === null;        // on the free plan: no company object
+$result->asn->type;               // null on the free plan, never ''
+$result->location->city;          // null on the free plan, never ''
+$result->capReached === false;    // every answer
 ```
 
 ## Other Libraries

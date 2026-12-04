@@ -23,7 +23,7 @@ final class Asn
         public readonly string $domain,
         /** The announced prefix covering the address. */
         public readonly string $prefix,
-        /** The kind of network it runs. On a paid plan or a free key's full answers. */
+        /** The kind of network it runs. On a paid plan. */
         public readonly ?string $type = null,
         /** The country its registry assigned it to. */
         public readonly ?string $country = null,

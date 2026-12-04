@@ -34,13 +34,13 @@ final class DomainResult
         public readonly bool $hasNs,
         /** It has a CNAME record. */
         public readonly bool $hasCname,
-        /** In Disposable Domain. On a paid plan or a free key's full answers. */
+        /** In Disposable Domain. On a paid plan. */
         public readonly ?bool $isDisposable = null,
-        /** Its records in Domain DNS, up to 100 of each type. On a paid plan or a free key's full answers. */
+        /** Its records in Domain DNS, up to 100 of each type. On a paid plan. */
         public readonly ?DomainDns $dns = null,
-        /** Its organization's IP ranges, from Domain IP Ranges. On a paid plan or a free key's full answers. */
+        /** Its organization's IP ranges, from Domain IP Ranges. On a paid plan. */
         public readonly ?DomainIpRanges $ipRanges = null,
-        /** Disposable Domain's row, empty when `isDisposable` is false. On a paid plan or a free key's full answers. */
+        /** Disposable Domain's row, empty when `isDisposable` is false. On a paid plan. */
         public readonly ?DisposableDetail $disposable = null,
         /**
          * The response exactly as it came off the wire, with its original names.
@@ -49,40 +49,39 @@ final class DomainResult
          */
         public readonly array $raw = [],
         /**
-         * On every answer to a key: `false` while the answer has every field, `true` once its
-         * organization's allowance is used up and the answer has the basics. A lookup with it true
-         * raises `CapReachedException`, which carries this result.
+         * On every answer, `false`: a key past its organization's quota, or a paid key's overage cap,
+         * is refused with a `429` rather than answered, and the member stays for the clients that read
+         * it. An answer with it true (none today) raises `CapReachedException`, which carries this result.
          */
         public readonly ?bool $capReached = null,
         /**
          * The network announcing each address in `dns.a` and then `dns.aaaa`, from IP ASN; `[]` where
-         * it resolves to none. On a paid plan or a free key's full answers.
+         * it resolves to none. On a paid plan.
          *
          * @var list<DomainHost>|null
          */
         public readonly ?array $hosting = null,
         /**
-         * The other registered domains on its first IPv4 address. On a paid plan or a free key's full answers.
+         * The other registered domains on its first IPv4 address. On a paid plan.
          *
          * @deprecated Read `reverseIp`, the same object. It is served beside this until the next major version.
          */
         public readonly ?CohostedDomains $cohostedDomains = null,
-        /** What our crawl last read of its home page. On a paid plan or a free key's full answers. */
+        /** What our crawl last read of its home page. On a paid plan. */
         public readonly ?DomainWeb $web = null,
-        /** The registered domains whose home page redirects to it. On a paid plan or a free key's full answers. */
+        /** The registered domains whose home page redirects to it. On a paid plan. */
         public readonly ?DomainRedirects $redirects = null,
-        /** The registered domains whose home page links to it. On a paid plan or a free key's full answers. */
+        /** The registered domains whose home page links to it. On a paid plan. */
         public readonly ?DomainBacklinks $backlinks = null,
         /**
-         * The other registered domains on its first IPv4 address, from Reverse IP. On a paid plan or a free
-         * key's full answers. It replaces `cohostedDomains`.
+         * The other registered domains on its first IPv4 address, from Reverse IP. On a paid plan. It replaces `cohostedDomains`.
          */
         public readonly ?DomainReverseIp $reverseIp = null,
-        /** The registered domains using it as their nameserver, from Reverse NS. On a paid plan or a free key's full answers. */
+        /** The registered domains using it as their nameserver, from Reverse NS. On a paid plan. */
         public readonly ?DomainReverseNs $reverseNs = null,
-        /** The registered domains using it as their mail server, from Reverse MX. On a paid plan or a free key's full answers. */
+        /** The registered domains using it as their mail server, from Reverse MX. On a paid plan. */
         public readonly ?DomainReverseMx $reverseMx = null,
-        /** The company IP Company names by the domain. On a paid plan or a free key's full answers. */
+        /** The company IP Company names by the domain. On a paid plan. */
         public readonly ?DomainCompany $company = null,
     ) {
     }

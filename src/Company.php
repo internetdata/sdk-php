@@ -9,9 +9,9 @@ use InternetData\Internal\Model\Company as WireCompany;
 /**
  * Who uses the address, from IP Company.
  *
- * A property only a paid plan or a free key's full answers carry is null on the free plan, which
- * means not in your plan. The rest are set whenever the object is. The whole object is null on
- * `Result::$company` where the answer leaves it out, as a lookup without a key's does.
+ * A property only a paid plan carries is null on the free plan, which means not in your plan. The
+ * rest are set whenever the object is. The whole object is null on `Result::$company` where the
+ * answer leaves it out.
  */
 final class Company
 {
@@ -20,12 +20,9 @@ final class Company
         public readonly string $name,
         /** Their domain. */
         public readonly string $domain,
-        /**
-         * What kind of organization: hosting, isp, business, education, government. On a paid plan or a free
-         * key's full answers.
-         */
+        /** What kind of organization: hosting, isp, business, education, government. On a paid plan. */
         public readonly ?string $type = null,
-        /** ISO 3166 country code. On a paid plan or a free key's full answers. */
+        /** ISO 3166 country code. On a paid plan. */
         public readonly ?string $country = null,
     ) {
     }

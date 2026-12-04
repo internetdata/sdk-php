@@ -29,10 +29,8 @@ use ValueError;
 /**
  * A client for the InternetData API.
  *
- * The key is optional, and a client built without one sends no `Authorization`
- * header at all: a lookup is then on the free plan and answers the basics. A database
- * download needs a key carrying the `db.download` scope, and `$oauth` needs no
- * key at all.
+ * Create a free API key in the console and pass it in. A database download needs a key
+ * carrying the `db.download` scope; the `$oauth` calls take none.
  *
  * The cache is per instance, so an answer is never shared between two clients
  * holding different API keys and therefore entitled to different fields. A
@@ -195,7 +193,7 @@ final class Client
      * What every database says about the address this client is calling from.
      *
      * The same answer `lookup` would give for that address, at the same cost
-     * against your allowance. The address is the one our edge observed, so a
+     * against your quota. The address is the one our edge observed, so a
      * call made through a proxy or a VPN reports the exit it left through -
      * usually the point of asking.
      *
@@ -224,15 +222,10 @@ final class Client
      * `myIp` and means something quite different: one is which address you are
      * calling FROM, the other is what the key you are calling WITH may spend.
      *
-     * Unlike a lookup there is no useful unauthenticated answer, so a client
-     * built without an API key gets an unauthorized error rather than a partial
-     * one.
-     *
-     * Usage counts against the ALLOWANCE WINDOW - on a paid plan the
-     * anniversary of the subscription, not the calendar month and not the
-     * billing period, and on the free plan the UTC day - and it is the same
-     * number a lookup is gated on. It can lag by a few seconds, because
-     * requests are counted in memory and flushed in aggregate.
+     * Usage counts against your organization's quota, from `windowStart` to
+     * `windowEnd`, and it is the same number a lookup is gated on. It can lag by
+     * a few seconds, because requests are counted in memory and flushed in
+     * aggregate.
      *
      * Deliberately NOT cached: the whole point is what has been spent, and a
      * cached answer is a wrong one within seconds of the next request.
@@ -262,10 +255,10 @@ final class Client
      * to line two lists up. An address that fails carries its error as its value,
      * so one bad entry cannot lose the rest of the answers: the API reports a
      * per-entry failure with the status the single lookup would have answered,
-     * and a chunk that fails as a whole marks every address in it. The batch
-     * endpoint needs a paid plan: without a key every address in a request of
-     * two or more carries an `Unauthorized` error, and a free-plan key's request
-     * of two or more a `BadRequest` (HTTP 402). A request of one address is
+     * and a chunk that fails as a whole marks every address in it, so an address
+     * past the organization's quota carries `QuotaExceeded`. The batch endpoint
+     * needs a paid plan: a free-plan key's request of two or more carries a
+     * `BadRequest` (HTTP 402) for every address. A request of one address is
      * answered as its lookup would be.
      *
      * `userAgents` maps an address, as you pass it in `$ips`, to the `User-Agent`
@@ -448,9 +441,9 @@ final class Client
     }
 
     /**
-     * The answer, unless it says the organization's lookups with every field are used up, which
-     * the call raises as `CapReachedException`. A capped answer is cached before it is raised, and
-     * raised again by every hit.
+     * The answer, unless it carries `cap_reached` true (none does today), which the call raises
+     * as `CapReachedException`. Such an answer is cached before it is raised, and raised again by
+     * every hit.
      *
      * @template T of Result|AsnResult|DomainResult
      * @param T $answer

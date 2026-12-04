@@ -292,8 +292,8 @@ final class Core
                 // A store that fails is no reason to fail the request: this instance's minute stands in.
             }
         }
-        $message = "a lookup failed with quota_exceeded: this organization's lookups with every field are "
-            . 'used up and the answer has the basics, so nothing is attached to the request';
+        $message = "a lookup failed with quota_exceeded: this organization's quota is used up, "
+            . 'so nothing is attached to the request';
         if ($this->options->onError !== null) {
             ($this->options->onError)($message);
             return;
@@ -308,7 +308,7 @@ final class Core
         $this->reportGap(
             'allowBots sent the request\'s User-Agent, but the answer carried no user_agent '
             . 'verdict, which your plan does not include, so no verified crawler is let through. '
-            . 'Only an answer with every field, on a paid plan or a free key\'s full answers, carries it.'
+            . 'Only an answer with every field, on a paid plan, carries it.'
         );
     }
 

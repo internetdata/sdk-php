@@ -10,9 +10,8 @@ use Psr\SimpleCache\CacheInterface;
 /**
  * How a middleware behaves.
  *
- * Everything is optional, though a server almost certainly wants an `apiKey`: without
- * one a lookup is on the free plan and answers the basics, and every lookup shares the
- * allowance and the rate limit of the server's one address.
+ * Everything is optional, though a server almost certainly wants an `apiKey`: create a free one
+ * in the console.
  */
 final class Options
 {
@@ -69,17 +68,15 @@ final class Options
          * answer's `bot->verified` is true. The agents an address was looked up
          * with are remembered in the client's PSR-16 store where it has one
          * (`cacheStore`), since under PHP-FPM this core lives for one request,
-         * and in the core otherwise. Only an answer with every field
-         * carries a verdict, so a keyless client never lets anything through by
-         * it. Off by default: on, the cache holds an answer per address and
-         * crawler agent rather than per address.
+         * and in the core otherwise. Only an answer with every field, on a paid
+         * plan, carries a verdict. Off by default: on, the cache holds an answer
+         * per address and crawler agent rather than per address.
          */
         public readonly bool $allowBots = false,
         /**
          * @var null|callable(string): void Where the error goes when a lookup is
-         * `quota_exceeded`: the organization's lookups with every field are used up and the
-         * answer has the basics, so the request is let through with nothing attached (or
-         * refused, under `failClosed`). Called at most once a minute, or once a minute across
+         * `quota_exceeded` with an answer: the organization's quota is used up, so the request
+         * is let through with nothing attached (or refused, under `failClosed`). Called at most once a minute, or once a minute across
          * every instance sharing the client's PSR-16 store. Defaults to error_log.
          */
         public readonly mixed $onError = null,
