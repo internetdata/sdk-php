@@ -215,6 +215,40 @@ final class MiddlewareTest extends TestCase
         $core($free, ['isBot' => true])->evaluate($visitor($free));
     }
 
+    // An ISP proxy is a paid answer's, like a datacenter proxy: a condition on `isIspproxy` matches a
+    // served true, the row reaches a condition by its members, a served false passes, and a free
+    // answer, which lacks both members, is a plan gap that never matches.
+    public function testAnIspProxyConditionBlocksAServedTrueAndReportsAPlanGapOnAFreeBody(): void
+    {
+        $paid = self::answer('paid-every-detail');
+        $notProxy = self::answer('paid-full-shape');
+        $free = self::answer('free-answer');
+        $run = function (object $body, array $condition, array &$warnings): ?bool {
+            $core = self::core(new MwOptions(
+                client: self::client(self::serving($body)),
+                blockCondition: $condition,
+                onWarn: function (string $m) use (&$warnings): void {
+                    $warnings[] = $m;
+                },
+            ));
+            return $core->evaluate(new Req(ip: $body->ip))?->blocked;
+        };
+
+        foreach ([['isIspproxy' => true], ['ispproxy' => ['confidence' => 'medium']]] as $condition) {
+            $warnings = [];
+            self::assertTrue($run($paid, $condition, $warnings), json_encode($condition));
+            self::assertSame([], $warnings, 'a served ISP proxy is no plan gap');
+        }
+        $warnings = [];
+        self::assertFalse($run($notProxy, ['isIspproxy' => true], $warnings));
+        self::assertSame([], $warnings, 'a served false is no plan gap');
+
+        $warnings = [];
+        self::assertFalse($run($free, ['isIspproxy' => true], $warnings));
+        self::assertCount(1, $warnings);
+        self::assertStringContainsString('blockCondition names isIspproxy,', $warnings[0]);
+    }
+
     // The free plan's answer leaves out the eight flags, which read null, so a condition on one is a
     // plan gap; the same flag served false on a paid answer is no gap.
     public function testAFlagTheAnswerLeavesOutIsReportedAsAPlanGap(): void

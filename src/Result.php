@@ -156,6 +156,13 @@ final class Result
          * On a paid plan. It replaces `hostedDomains`.
          */
         public readonly ?ReverseIp $reverseIp = null,
+        /**
+         * In ISP Proxy IP's 90-day window: a proxy server in a datacenter, on address space an
+         * internet service provider registers or announces. On a paid plan.
+         */
+        public readonly ?bool $isIspproxy = null,
+        /** ISP Proxy IP's row, empty when `isIspproxy` is false. On a paid plan. */
+        public readonly ?IspproxyDetail $ispproxy = null,
     ) {
     }
 
@@ -227,6 +234,8 @@ final class Result
             bot: $w->getBot() === null ? null : BotDetail::fromWire($w->getBot()),
             userAgent: $w->getUserAgent() === null ? null : UserAgentVerdict::fromWire($w->getUserAgent()),
             reverseIp: $w->getReverseIp() === null ? null : ReverseIp::fromWire($w->getReverseIp()),
+            isIspproxy: $w->getIsIspproxy(),
+            ispproxy: $w->getIspproxy() === null ? null : IspproxyDetail::fromWire($w->getIspproxy()),
         );
     }
 }

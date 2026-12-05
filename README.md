@@ -44,6 +44,8 @@ $result->location->city;       // 'Vienna', on a paid plan
 $result->bot->agents;          // ['Googlebot'] for a crawler's address, on a paid plan
 ```
 
+`isIspproxy` and `ispproxy` are paid members too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy. `ispproxy` names the `provider`, the `firstSeen` and `lastSeen` days and a `confidence` of `high`, `medium` or `low`.
+
 ### An AS or a domain
 
 ```php

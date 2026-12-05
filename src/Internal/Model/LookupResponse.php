@@ -68,6 +68,7 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'is_resproxy' => 'bool',
         'is_dcproxy' => 'bool',
         'is_mobproxy' => 'bool',
+        'is_ispproxy' => 'bool',
         'is_pubproxy' => 'bool',
         'is_hosting' => 'bool',
         'is_cdn' => 'bool',
@@ -86,6 +87,7 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'resproxy' => '\InternetData\Internal\Model\ProxyDetail',
         'dcproxy' => '\InternetData\Internal\Model\ProxyDetail',
         'mobproxy' => '\InternetData\Internal\Model\ProxyDetail',
+        'ispproxy' => '\InternetData\Internal\Model\IspproxyDetail',
         'pubproxy' => '\InternetData\Internal\Model\PubproxyDetail',
         'hosting' => '\InternetData\Internal\Model\ClassDetail',
         'cdn' => '\InternetData\Internal\Model\ClassDetail',
@@ -124,6 +126,7 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'is_resproxy' => null,
         'is_dcproxy' => null,
         'is_mobproxy' => null,
+        'is_ispproxy' => null,
         'is_pubproxy' => null,
         'is_hosting' => null,
         'is_cdn' => null,
@@ -142,6 +145,7 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'resproxy' => null,
         'dcproxy' => null,
         'mobproxy' => null,
+        'ispproxy' => null,
         'pubproxy' => null,
         'hosting' => null,
         'cdn' => null,
@@ -180,6 +184,7 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'is_resproxy' => false,
         'is_dcproxy' => false,
         'is_mobproxy' => false,
+        'is_ispproxy' => false,
         'is_pubproxy' => false,
         'is_hosting' => false,
         'is_cdn' => false,
@@ -198,6 +203,7 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'resproxy' => false,
         'dcproxy' => false,
         'mobproxy' => false,
+        'ispproxy' => false,
         'pubproxy' => false,
         'hosting' => false,
         'cdn' => false,
@@ -306,6 +312,7 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'is_resproxy' => 'is_resproxy',
         'is_dcproxy' => 'is_dcproxy',
         'is_mobproxy' => 'is_mobproxy',
+        'is_ispproxy' => 'is_ispproxy',
         'is_pubproxy' => 'is_pubproxy',
         'is_hosting' => 'is_hosting',
         'is_cdn' => 'is_cdn',
@@ -324,6 +331,7 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'resproxy' => 'resproxy',
         'dcproxy' => 'dcproxy',
         'mobproxy' => 'mobproxy',
+        'ispproxy' => 'ispproxy',
         'pubproxy' => 'pubproxy',
         'hosting' => 'hosting',
         'cdn' => 'cdn',
@@ -362,6 +370,7 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'is_resproxy' => 'setIsResproxy',
         'is_dcproxy' => 'setIsDcproxy',
         'is_mobproxy' => 'setIsMobproxy',
+        'is_ispproxy' => 'setIsIspproxy',
         'is_pubproxy' => 'setIsPubproxy',
         'is_hosting' => 'setIsHosting',
         'is_cdn' => 'setIsCdn',
@@ -380,6 +389,7 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'resproxy' => 'setResproxy',
         'dcproxy' => 'setDcproxy',
         'mobproxy' => 'setMobproxy',
+        'ispproxy' => 'setIspproxy',
         'pubproxy' => 'setPubproxy',
         'hosting' => 'setHosting',
         'cdn' => 'setCdn',
@@ -418,6 +428,7 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'is_resproxy' => 'getIsResproxy',
         'is_dcproxy' => 'getIsDcproxy',
         'is_mobproxy' => 'getIsMobproxy',
+        'is_ispproxy' => 'getIsIspproxy',
         'is_pubproxy' => 'getIsPubproxy',
         'is_hosting' => 'getIsHosting',
         'is_cdn' => 'getIsCdn',
@@ -436,6 +447,7 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'resproxy' => 'getResproxy',
         'dcproxy' => 'getDcproxy',
         'mobproxy' => 'getMobproxy',
+        'ispproxy' => 'getIspproxy',
         'pubproxy' => 'getPubproxy',
         'hosting' => 'getHosting',
         'cdn' => 'getCdn',
@@ -515,6 +527,7 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         $this->setIfExists('is_resproxy', $data ?? [], null);
         $this->setIfExists('is_dcproxy', $data ?? [], null);
         $this->setIfExists('is_mobproxy', $data ?? [], null);
+        $this->setIfExists('is_ispproxy', $data ?? [], null);
         $this->setIfExists('is_pubproxy', $data ?? [], null);
         $this->setIfExists('is_hosting', $data ?? [], null);
         $this->setIfExists('is_cdn', $data ?? [], null);
@@ -533,6 +546,7 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         $this->setIfExists('resproxy', $data ?? [], null);
         $this->setIfExists('dcproxy', $data ?? [], null);
         $this->setIfExists('mobproxy', $data ?? [], null);
+        $this->setIfExists('ispproxy', $data ?? [], null);
         $this->setIfExists('pubproxy', $data ?? [], null);
         $this->setIfExists('hosting', $data ?? [], null);
         $this->setIfExists('cdn', $data ?? [], null);
@@ -836,6 +850,33 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
             throw new InvalidArgumentException('non-nullable is_mobproxy cannot be null');
         }
         $this->container['is_mobproxy'] = $is_mobproxy;
+
+        return $this;
+    }
+
+    /**
+     * Gets is_ispproxy
+     *
+     * @return bool|null
+     */
+    public function getIsIspproxy(): ?bool
+    {
+        return $this->container['is_ispproxy'];
+    }
+
+    /**
+     * Sets is_ispproxy
+     *
+     * @param bool|null $is_ispproxy In ISP Proxy IP's 90-day window: a proxy server in a datacenter, on address space an internet service provider registers or announces. On a paid plan.
+     *
+     * @return $this
+     */
+    public function setIsIspproxy(?bool $is_ispproxy): static
+    {
+        if (is_null($is_ispproxy)) {
+            throw new InvalidArgumentException('non-nullable is_ispproxy cannot be null');
+        }
+        $this->container['is_ispproxy'] = $is_ispproxy;
 
         return $this;
     }
@@ -1322,6 +1363,33 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
             throw new InvalidArgumentException('non-nullable mobproxy cannot be null');
         }
         $this->container['mobproxy'] = $mobproxy;
+
+        return $this;
+    }
+
+    /**
+     * Gets ispproxy
+     *
+     * @return \InternetData\Internal\Model\IspproxyDetail|null
+     */
+    public function getIspproxy(): ?\InternetData\Internal\Model\IspproxyDetail
+    {
+        return $this->container['ispproxy'];
+    }
+
+    /**
+     * Sets ispproxy
+     *
+     * @param \InternetData\Internal\Model\IspproxyDetail|null $ispproxy `{}` when `is_ispproxy` is false. On a paid plan.
+     *
+     * @return $this
+     */
+    public function setIspproxy(?\InternetData\Internal\Model\IspproxyDetail $ispproxy): static
+    {
+        if (is_null($ispproxy)) {
+            throw new InvalidArgumentException('non-nullable ispproxy cannot be null');
+        }
+        $this->container['ispproxy'] = $ispproxy;
 
         return $this;
     }

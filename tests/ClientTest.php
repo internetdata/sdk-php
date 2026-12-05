@@ -593,7 +593,8 @@ final class ClientTest extends TestCase
         yield 'Download' => [\InternetData\Internal\Model\Download::class, \InternetData\Download::class];
         $lookups = [
             'LookupResponse' => 'Result', 'AsnLookupResponse' => 'AsnResult', 'DomainLookupResponse' => 'DomainResult',
-            'ClassDetail' => 'ClassDetail', 'ProxyDetail' => 'ProxyDetail', 'PubproxyDetail' => 'PubproxyDetail',
+            'ClassDetail' => 'ClassDetail', 'ProxyDetail' => 'ProxyDetail', 'IspproxyDetail' => 'IspproxyDetail',
+            'PubproxyDetail' => 'PubproxyDetail',
             'CarrierDetail' => 'CarrierDetail', 'SatelliteDetail' => 'SatelliteDetail', 'SshDetail' => 'SshDetail',
             'SmtpDetail' => 'SmtpDetail', 'WebDetail' => 'WebDetail', 'DnsResolverDetail' => 'DnsResolverDetail',
             'BitTorrentDetail' => 'BitTorrentDetail', 'BotDetail' => 'BotDetail',

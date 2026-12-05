@@ -1,7 +1,7 @@
 """Opens the generated models' response enums, so a value the API adds reads as served.
 
 php-nextgen refuses a value outside the pinned spec while it deserializes: an inline enum
-(`tier`, `license_type`, `outcome`, `verdict`) in its setter, and again in
+(`tier`, `license_type`, `outcome`, `verdict`, an ISP proxy's `confidence`) in its setter, and again in
 `listInvalidProperties()`, which the transport walks after reading an answer, and a
 referenced one (`standing`, a format) because it is a native enum, which cannot hold another
 value. Each fails the whole call. This drops both checks for each inline enum and types the
@@ -25,7 +25,13 @@ TYPED = {
 }
 # The inline enums whose setter and listInvalidProperties() refuse a value outside the
 # pinned spec, by file.
-OPEN = {"Database.php": 1, "Download.php": 1, "EntitlementPlan.php": 1, "UserAgentVerdict.php": 1}
+OPEN = {
+    "Database.php": 1,
+    "Download.php": 1,
+    "EntitlementPlan.php": 1,
+    "IspproxyDetail.php": 1,
+    "UserAgentVerdict.php": 1,
+}
 
 SETTER = re.compile(
     r"\n {8}\$allowedValues = self::get\w+AllowableValues\(\);\n"

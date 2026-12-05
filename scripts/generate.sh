@@ -40,7 +40,7 @@ SELECT="${SELECT}:DbChecksums:Download:Error:DatabaseList:DownloadList:Checksums
 # automatically, and the generated code references it by name regardless.
 SELECT="${SELECT}:DatabaseFormat:Standing"
 # The three lookups and every schema their answers reach, by the same rule.
-SELECT="${SELECT}:LookupResponse:ClassDetail:ProxyDetail:PubproxyDetail:CarrierDetail"
+SELECT="${SELECT}:LookupResponse:ClassDetail:ProxyDetail:IspproxyDetail:PubproxyDetail:CarrierDetail"
 SELECT="${SELECT}:SatelliteDetail:SshDetail:SmtpDetail:WebDetail:DnsResolverDetail:BitTorrentDetail"
 SELECT="${SELECT}:Location:Asn:Company:AbuseContact:Whois:Rwhois:HostedDomains"
 SELECT="${SELECT}:BotDetail:UserAgentVerdict"

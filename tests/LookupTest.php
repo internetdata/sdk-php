@@ -97,13 +97,13 @@ final class LookupTest extends TestCase
             'is_mobproxy' => 'isMobproxy', 'is_pubproxy' => 'isPubproxy', 'is_hosting' => 'isHosting',
             'is_cdn' => 'isCdn', 'is_bot' => 'isBot', 'is_carrier' => 'isCarrier', 'is_satellite' => 'isSatellite',
             'is_ssh' => 'isSsh', 'is_smtp' => 'isSmtp', 'is_web' => 'isWeb', 'is_dns_resolver' => 'isDnsResolver',
-            'is_bittorrent' => 'isBittorrent', 'cap_reached' => 'capReached',
+            'is_bittorrent' => 'isBittorrent', 'cap_reached' => 'capReached', 'is_ispproxy' => 'isIspproxy',
         ];
         $details = [
             'vpn' => 'vpn', 'resproxy' => 'resproxy', 'dcproxy' => 'dcproxy', 'mobproxy' => 'mobproxy',
             'pubproxy' => 'pubproxy', 'hosting' => 'hosting', 'cdn' => 'cdn', 'carrier' => 'carrier',
             'satellite' => 'satellite', 'ssh' => 'ssh', 'smtp' => 'smtp', 'dns_resolver' => 'dnsResolver',
-            'bittorrent' => 'bittorrent', 'bot' => 'bot',
+            'bittorrent' => 'bittorrent', 'bot' => 'bot', 'ispproxy' => 'ispproxy',
         ];
         $inner = [
             'location' => [
@@ -508,6 +508,9 @@ final class LookupTest extends TestCase
             'last_seen' => '2026-11-12'];
         $address->is_pubproxy = true;
         $address->pubproxy = (object) ['entry' => true, 'last_seen' => '2026-11-12', 'last_usable' => ''];
+        $address->is_ispproxy = true;
+        $address->ispproxy = (object) ['provider' => 'proxyco', 'first_seen' => '2026-09-05',
+            'last_seen' => '2026-11-20', 'confidence' => 'medium'];
         $address->is_ssh = true;
         $address->ssh = (object) ['port' => 22, 'first_seen' => '2026-10-01', 'last_seen' => '2026-11-20'];
         $address->is_smtp = true;
@@ -548,8 +551,8 @@ final class LookupTest extends TestCase
                 }
             }
         }
-        // All 23 members the spec types a date, each at least once.
-        self::assertSame(28, $seen);
+        // All 25 members the spec types a date, each at least once.
+        self::assertSame(30, $seen);
         self::assertSame('', self::at($calls['/domain/example.com'][1](new Client(new Options(cache: false,
             httpClient: (new Stub(['/domain/example.com' => Stub::ok($domain)]))->client))), 'web.last_seen'));
     }
@@ -1218,6 +1221,47 @@ final class LookupTest extends TestCase
         $free = self::lookupOnce(Stub::answer('66.249.66.2', ['is_bot' => true]));
         self::assertTrue($free->isBot, 'is_bot reads as served');
         self::assertNull($free->bot, 'bot left out must stay null, not empty');
+    }
+
+    // The corpus's `paid-every-detail` serves a populated `ispproxy` with no hit counts; this holds each
+    // member to the wire, and a confidence the API adds later as served.
+    public function testAnIspProxyAddressCarriesItsOwnRowAndNoCounts(): void
+    {
+        $body = self::corpusBody('paid-every-detail');
+        $read = static function (object $served): Result {
+            $stub = new Stub(Stub::lookups([$served->ip => Stub::ok($served)]));
+            return (new Client(new Options(cache: false, httpClient: $stub->client)))->lookup($served->ip);
+        };
+        $result = $read($body);
+
+        self::assertTrue($result->isIspproxy);
+        self::assertNotNull($result->ispproxy);
+        self::assertFalse($result->ispproxy->isEmpty());
+        self::assertSame('proxyco', $result->ispproxy->provider);
+        self::assertSame('ProxyCo', $result->ispproxy->providerName);
+        self::assertSame('2026-09-05', $result->ispproxy->firstSeen);
+        self::assertSame('2026-11-20', $result->ispproxy->lastSeen);
+        self::assertSame('medium', $result->ispproxy->confidence);
+        self::assertFalse(property_exists($result->ispproxy, 'hits'), 'an ISP proxy row has no counts');
+        self::assertFalse(property_exists($result->ispproxy, 'providersNum'), 'an ISP proxy row has no counts');
+
+        $served = json_decode((string) json_encode($body));
+        $served->ispproxy->confidence = 'certain';
+        self::assertSame('certain', $read($served)->ispproxy?->confidence, 'a new confidence reads as served');
+
+        $free = self::lookupOnce(Stub::answer('66.249.66.3', ['is_ispproxy' => true]));
+        self::assertTrue($free->isIspproxy, 'is_ispproxy reads as served');
+        self::assertNull($free->ispproxy, 'ispproxy left out must stay null, not empty');
+    }
+
+    // A bogon is answered here in the widest shape, which carries both members.
+    public function testABogonAnswerHasTheIspProxyMembersFalseAndEmpty(): void
+    {
+        $bogon = (new Client(new Options()))->lookup('10.0.0.1');
+
+        self::assertFalse($bogon->isIspproxy);
+        self::assertNotNull($bogon->ispproxy);
+        self::assertTrue($bogon->ispproxy->isEmpty());
     }
 
     public function testMyIpAnswersForTheCallingAddress(): void
