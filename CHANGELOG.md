@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 3.3.0 - 2026-12-05
+
+### Features
+
+- Read whether an address is an ISP proxy: isIspproxy and ispproxy ([`384b2c2`](https://github.com/internetdata/sdk-php/commit/384b2c260d21435540a5b70c7b7194cc7600ae38))
+
+### Fixes
+
+- Docs: a free key answers the basics on its quota, and examples pass a key ([`69958ad`](https://github.com/internetdata/sdk-php/commit/69958ad6b20bdc9d9aec28f20f37e01673f12e59))
+
 ## 3.2.0 - 2026-12-03
 
 ### Features
