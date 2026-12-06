@@ -60,7 +60,8 @@ final class Result
         /** In Mobile Proxy IP's 90-day window. On a paid plan. */
         public readonly ?bool $isMobproxy = null,
         /**
-         * In Public Proxy IP: a public proxy listens here, or its traffic left from here. On a paid plan.
+         * In Public Proxy IP's 90-day window: a public proxy listens here, or its traffic left from
+         * here. On a paid plan.
          */
         public readonly ?bool $isPubproxy = null,
         /** In Hosting IP: a hosting or cloud network. On a paid plan. */
