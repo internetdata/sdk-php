@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 3.4.0 - 2026-12-07
+
+### Fixes
+
+- Spec 2026.12.06: is_pubproxy names its 90-day window; list and downloads document a 503 ([`ff48cdc`](https://github.com/internetdata/sdk-php/commit/ff48cdc22c7412e0ad38ec966cc37d75d9dd4ae9))
+- Middleware: log a spent quota (429 quota_exceeded) once a minute ([`7ea4e18`](https://github.com/internetdata/sdk-php/commit/7ea4e1846f61105b0d0888ce58f8a7d401c0c9c4))
+
 ## 3.3.0 - 2026-12-05
 
 ### Features
