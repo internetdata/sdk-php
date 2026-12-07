@@ -75,8 +75,9 @@ final class Options
         public readonly bool $allowBots = false,
         /**
          * @var null|callable(string): void Where the error goes when a lookup is
-         * `quota_exceeded` with an answer: the organization's quota is used up, so the request
-         * is let through with nothing attached (or refused, under `failClosed`). Called at most once a minute, or once a minute across
+         * `quota_exceeded`, a `429` with no answer or an answer carrying `capReached` (none does
+         * today): the organization's quota is used up, so the request is let through with nothing
+         * attached (or refused, under `failClosed`). Called at most once a minute, or once a minute across
          * every instance sharing the client's PSR-16 store. Defaults to error_log.
          */
         public readonly mixed $onError = null,
