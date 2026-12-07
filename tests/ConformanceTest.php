@@ -414,7 +414,7 @@ final class ConformanceTest extends TestCase
     }
 
     /**
-     * What an answer holds, by the corpus's `present`, `objects`, `empty`, `absent` and `absentIn`.
+     * What an answer holds, by the corpus's `present`, `objects`, `empty`, `absent`, `absentIn` and `presentIn`.
      *
      * @param array<string, mixed> $expect
      */
@@ -440,6 +440,15 @@ final class ConformanceTest extends TestCase
                     "{$name}: {$object}.{$member} must be ABSENT",
                 );
                 self::assertArrayNotHasKey($member, $result->raw[$object], "{$name}: {$object}.{$member}");
+            }
+        }
+        foreach ($expect['presentIn'] ?? [] as $object => $members) {
+            foreach ($members as $member => $value) {
+                self::assertSame(
+                    $value,
+                    self::asWire($result->{self::camel($object)}->{self::camel($member)}),
+                    "{$name}: {$object}.{$member} must read as served",
+                );
             }
         }
     }
