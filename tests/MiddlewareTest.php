@@ -505,10 +505,12 @@ final class MiddlewareTest extends TestCase
         self::assertCount(1, $logged);
     }
 
-    // The corpus's `quotaSpent` case: a key past its quota is refused with a `429` and no answer,
-    // which the client raises as `quota_exceeded` and never retries. It is a failed lookup like the
-    // capped one above, so nothing is attached, it fails open (or refuses under failClosed), and it
-    // is logged as an error naming quota_exceeded once a minute however many requests it refuses.
+    /**
+     * The corpus's `quotaSpent` case: a key past its quota is refused with a `429` and no answer,
+     * which the client raises as `quota_exceeded` and never retries. It is a failed lookup like the
+     * capped one above, so nothing is attached, it fails open (or refuses under failClosed), and it
+     * is logged as an error naming quota_exceeded once a minute however many requests it refuses.
+     */
     public function testASpentQuotaIsAFailedLookupLoggedAtErrorLevelOnceAMinute(): void
     {
         $case = self::corpus()['middleware']['quotaSpent'];
