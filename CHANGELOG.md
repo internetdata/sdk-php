@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 3.4.1 - 2026-12-08
+
+### Fixes
+
+- Middleware: allowBots sends the User-Agent of 36 more named crawlers ([`965cf07`](https://github.com/internetdata/sdk-php/commit/965cf077f8280603608ff08753d28547987b518b))
+- Middleware: hold each warning once an hour across requests ([`4cf4d36`](https://github.com/internetdata/sdk-php/commit/4cf4d367e008c4b560e235f68b027d2ad37af187))
+
 ## 3.4.0 - 2026-12-07
 
 ### Fixes
