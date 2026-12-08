@@ -618,6 +618,104 @@ final class MiddlewareTest extends TestCase
         self::assertCount(1, $logged);
     }
 
+    /** The hour passing, as far as the warnings a store holds are concerned: its answers stay. */
+    private static function forgetWarnings(ArrayStore $store): void
+    {
+        foreach (array_keys($store->values) as $key) {
+            if (str_starts_with($key, 'internetdata.warned.')) {
+                $store->delete($key);
+            }
+        }
+    }
+
+    /**
+     * One request as PHP-FPM, mod_php and the built-in server serve it: a core, and a client under it, built
+     * afresh over the framework's one PSR-16 store, for a condition the free answer cannot serve.
+     *
+     * @param list<string> $warnings
+     */
+    private static function warningRequest(Stub $origin, ArrayStore $store, string $ip, array &$warnings): ?Lookup
+    {
+        return self::core(new MwOptions(
+            client: new Client(new Options(retries: 0, cacheStore: $store, httpClient: $origin->client)),
+            blockCondition: ['isHosting' => true],
+            onWarn: function (string $m) use (&$warnings): void {
+                $warnings[] = $m;
+            },
+        ))->evaluate(new Req(ip: $ip));
+    }
+
+    /**
+     * A misconfiguration is the same on every request and every request builds its own core, so a warning kept
+     * in the core was given on every request. The client's PSR-16 store holds each message for an hour.
+     */
+    public function testAWarningIsGivenOnceAnHourAcrossInstancesSharingAStore(): void
+    {
+        $store = new ArrayStore();
+        $free = self::answer('free-answer');
+        $origin = self::serving($free);
+        $warnings = [];
+        $warned = static fn (): array => array_filter(
+            $store->ttlByKey,
+            static fn (string $key): bool => str_starts_with($key, 'internetdata.warned.'),
+            ARRAY_FILTER_USE_KEY,
+        );
+
+        foreach ([1, 2, 3] as $n) {
+            self::assertNotNull(self::warningRequest($origin, $store, $free->ip, $warnings), "request {$n}");
+        }
+        self::assertCount(1, $warnings, 'three requests, one warning');
+        self::assertStringContainsString('isHosting', $warnings[0]);
+        self::assertSame([3600], array_values($warned()), 'held an hour');
+
+        // Another message is another warning, once.
+        self::warningRequest($origin, $store, '10.0.0.7', $warnings);
+        self::warningRequest($origin, $store, '10.0.0.7', $warnings);
+        self::assertCount(2, $warnings);
+        self::assertStringContainsString('not a public address', $warnings[1]);
+        self::assertCount(2, $warned());
+        foreach (array_keys($warned()) as $key) {
+            self::assertMatchesRegularExpression('/^internetdata\.warned\.[0-9a-f]{40}$/', $key);
+            self::assertLessThanOrEqual(64, strlen($key), 'PSR-16 holds a key to 64 characters');
+            self::assertSame(0, preg_match('/[{}()\/\\\\@:]/', $key), 'and reserves these characters');
+        }
+
+        // The keys lapsing is the hour passing: each warns again, once.
+        self::forgetWarnings($store);
+        self::warningRequest($origin, $store, $free->ip, $warnings);
+        self::warningRequest($origin, $store, $free->ip, $warnings);
+        self::assertCount(3, $warnings, 'an hour on, it warns again');
+    }
+
+    /** A store that is down, or keeps nothing, never breaks a request or silences a warning: each core warns once. */
+    public function testAStoreThatFailsLeavesTheWarningsToTheCore(): void
+    {
+        foreach (['down' => 'failing', 'keeps nothing' => 'refusing'] as $why => $flag) {
+            $store = new ArrayStore();
+            $store->{$flag} = true;
+            $free = self::answer('free-answer');
+            $origin = self::serving($free);
+            $warnings = [];
+
+            foreach ([1, 2, 3] as $n) {
+                self::assertNotNull(self::warningRequest($origin, $store, $free->ip, $warnings), "{$why}: request {$n}");
+            }
+            self::assertCount(3, $warnings, "{$why}: each request, a core of its own, warns");
+
+            $core = self::core(new MwOptions(
+                client: new Client(new Options(retries: 0, cacheStore: $store, httpClient: $origin->client)),
+                blockCondition: ['isHosting' => true],
+                onWarn: function (string $m) use (&$warnings): void {
+                    $warnings[] = $m;
+                },
+            ));
+            foreach ([1, 2, 3] as $n) {
+                $core->evaluate(new Req(ip: $free->ip));
+            }
+            self::assertCount(4, $warnings, "{$why}: one core warns once, whatever the store does");
+        }
+    }
+
     // A failed lookup that is not `quota_exceeded` writes no error line: a throttle is a `429` too, told
     // apart by its `Retry-After`, and an outage or a refused key is not the quota.
     public function testALookupThatIsNotAQuotaFailureLogsNothingAtErrorLevel(): void

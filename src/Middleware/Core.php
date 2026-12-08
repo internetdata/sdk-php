@@ -35,11 +35,21 @@ final class Core
     private const QUOTA_LOG_SECONDS = 60;
     /** The key of the last spent quota's log in the client's PSR-16 store. */
     private const QUOTA_KEY = 'internetdata.quota';
+    /** How long a warning is held in the client's PSR-16 store, once said: an hour. */
+    private const WARN_TTL_SECONDS = 3600;
+    /** The key prefix of a warning in the client's PSR-16 store: 40 hex of its message's digest follow, inside 64 characters. */
+    private const WARN_KEY = 'internetdata.warned.';
 
     private readonly Client $client;
     /** @var callable(mixed): ?string */
     private readonly mixed $selector;
-    /** @var array<string, true> */
+    /**
+     * The warnings this instance has given, each once. The first check, and the only one where the client
+     * has no PSR-16 store or the store failed: under PHP-FPM, mod_php and the built-in server this instance
+     * lives for one request, so the store holds the warnings across requests.
+     *
+     * @var array<string, true>
+     */
     private array $warned = [];
     /**
      * The crawler agents each address was looked up with, least recently used first. Kept here
@@ -355,17 +365,47 @@ final class Core
     }
 
     // A misconfiguration is the same on every request, so saying so once is a warning
-    // and saying so a million times is an outage of its own.
+    // and saying so a million times is an outage of its own. Once per instance first, then once
+    // an hour across requests where the client's PSR-16 store holds it, since a request builds
+    // its own instance.
     private function warn(string $message): void
     {
         if (isset($this->warned[$message])) {
             return;
         }
         $this->warned[$message] = true;
+        if ($this->claimSlot(self::WARN_KEY . substr(hash('sha256', $message), 0, 40), self::WARN_TTL_SECONDS) === false) {
+            return;
+        }
         if ($this->options->onWarn !== null) {
             ($this->options->onWarn)($message);
             return;
         }
         error_log("[internetdata] {$message}");
+    }
+
+    /**
+     * Takes a key in the client's PSR-16 store for `$ttl` seconds, so one request in that time says
+     * something and the rest, in any instance sharing the store, do not. PSR-16 has no compare-and-set,
+     * so two requests racing for a free key can both take it.
+     *
+     * @return ?bool True when this call took the key, false when it was held already, null when the
+     *     client has no store, the store failed or it kept nothing: the caller's own instance decides.
+     */
+    private function claimSlot(string $key, int $ttl): ?bool
+    {
+        $store = $this->client->cacheStore();
+        if ($store === null) {
+            return null;
+        }
+        try {
+            if ($store->get($key) !== null) {
+                return false;
+            }
+            return $store->set($key, 1, $ttl) ? true : null;
+        } catch (\Throwable) {
+            // A store that fails is no reason to fail the request or keep a message back.
+            return null;
+        }
     }
 }
