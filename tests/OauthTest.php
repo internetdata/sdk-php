@@ -284,21 +284,13 @@ final class OauthTest extends TestCase
     /**
      * The API answers lookups on its own host while the authorization server
      * issues at the apex, so `api.` is dropped and `api-<env>.` becomes `<env>.`;
-     * any other base URL is where OAuth is asked.
+     * any other base URL is where OAuth is asked. The corpus holds the vectors.
      */
     public function testTheAuthorizationServerIsTheApexOfTheApiHost(): void
     {
-        $cases = [
-            'https://api.internetdata.io' => 'https://internetdata.io',
-            'https://api-staging.internetdata.io///' => 'https://staging.internetdata.io',
-            'HTTPS://API.Example.test' => 'HTTPS://Example.test',
-            'http://api.example.test:8080/v' => 'http://example.test:8080/v',
-            'https://internetdata.io' => 'https://internetdata.io',
-            'https://apis.example.test' => 'https://apis.example.test',
-            'https://api-.example.test' => 'https://api-.example.test',
-            'http://127.0.0.1:8080' => 'http://127.0.0.1:8080',
-        ];
-        foreach ($cases as $base => $issuer) {
+        $cases = self::$corpus['apex']['cases'];
+        self::assertGreaterThanOrEqual(12, count($cases));
+        foreach ($cases as ['baseUrl' => $base, 'apex' => $issuer]) {
             $stub = new OauthStub([['status' => 200, 'body' => self::EVERY_REQUIRED_MEMBER]]);
             $client = new Client(new Options(baseUrl: $base, httpClient: $stub->client));
             $client->oauth->metadata();
