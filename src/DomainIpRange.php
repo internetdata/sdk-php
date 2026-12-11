@@ -18,6 +18,8 @@ final class DomainIpRange
         public readonly string $name,
         /** ISO 3166 country code. */
         public readonly string $country,
+        /** The organization's domain the range is listed under. */
+        public readonly ?string $domain = null,
     ) {
     }
 
@@ -28,6 +30,7 @@ final class DomainIpRange
             range: $w->getRange(),
             name: $w->getName(),
             country: $w->getCountry(),
+            domain: $w->getDomain(),
         );
     }
 }

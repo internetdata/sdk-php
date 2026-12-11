@@ -62,6 +62,15 @@ final class AnswerTypesTest extends TestCase
         'has_cname' => false,
     ];
 
+    /** A domain answer's `ip_ranges`, every member the spec requires. */
+    private const IP_RANGES = [
+        'domain' => 'zoom.us',
+        'redirects_to' => '',
+        'total' => 3,
+        'ipv4' => 768,
+        'ranges' => [['range' => '192.0.2.0/24', 'name' => 'EXAMPLE-NET', 'country' => 'US']],
+    ];
+
     /** @return array<string, array{array<string, mixed>}> */
     public static function lookupBodies(): array
     {
@@ -153,6 +162,12 @@ final class AnswerTypesTest extends TestCase
         $domain = static fn (Client $c) => $c->lookupDomain('example.com');
         $entitlement = static fn (Client $c) => $c->myEntitlement();
         $usage = static fn (array $patch): array => array_replace_recursive(self::ENTITLEMENT, ['usage' => $patch]);
+        $ranges = static fn (array $patch): array => self::DOMAIN
+            + ['ip_ranges' => array_replace(self::IP_RANGES, $patch)];
+        $range = static fn (array $patch): array => $ranges([
+            'ranges' => [array_replace(self::IP_RANGES['ranges'][0], $patch)],
+        ]);
+        $listed = ['domain' => 'zoom.us', 'total' => 2, 'ipv4' => 512];
         return [
             'AS: asn "9009"' => ['/asn/9009', array_replace(self::ASN, ['asn' => '9009']), $asn],
             'AS: name absent' => ['/asn/9009', array_diff_key(self::ASN, ['name' => 1]), $asn],
@@ -288,6 +303,43 @@ final class AnswerTypesTest extends TestCase
                 '/domain/example.com', self::DOMAIN + ['backlinks' => ['total' => 1, 'domains' => [null]]], $domain,
             ],
             'domain: backlinks "3"' => ['/domain/example.com', self::DOMAIN + ['backlinks' => '3'], $domain],
+            'domain: ip_ranges "x"' => ['/domain/example.com', self::DOMAIN + ['ip_ranges' => 'x'], $domain],
+            'domain: ip_ranges.total "3"' => ['/domain/example.com', $ranges(['total' => '3']), $domain],
+            'domain: ip_ranges.ranges "x"' => ['/domain/example.com', $ranges(['ranges' => 'x']), $domain],
+            'domain: ip_ranges.ranges [null]' => ['/domain/example.com', $ranges(['ranges' => [null]]), $domain],
+            'domain: a range without its name' => [
+                '/domain/example.com', $ranges(['ranges' => [['range' => '192.0.2.0/24', 'country' => 'US']]]), $domain,
+            ],
+            'domain: a range of 1' => ['/domain/example.com', $range(['range' => 1]), $domain],
+            'domain: a range domain 5' => ['/domain/example.com', $range(['domain' => 5]), $domain],
+            'domain: ip_ranges.domains "x"' => ['/domain/example.com', $ranges(['domains' => 'x']), $domain],
+            'domain: ip_ranges.domains {}' => ['/domain/example.com', $ranges(['domains' => new \stdClass()]), $domain],
+            'domain: ip_ranges.domains [null]' => ['/domain/example.com', $ranges(['domains' => [null]]), $domain],
+            'domain: ip_ranges.domains [1]' => ['/domain/example.com', $ranges(['domains' => [1]]), $domain],
+            'domain: ip_ranges.domains [{}]' => [
+                '/domain/example.com', $ranges(['domains' => [new \stdClass()]]), $domain,
+            ],
+            'domain: an ip_ranges domain without its domain' => [
+                '/domain/example.com', $ranges(['domains' => [array_diff_key($listed, ['domain' => 1])]]), $domain,
+            ],
+            'domain: an ip_ranges domain without its total' => [
+                '/domain/example.com', $ranges(['domains' => [array_diff_key($listed, ['total' => 1])]]), $domain,
+            ],
+            'domain: an ip_ranges domain without its ipv4' => [
+                '/domain/example.com', $ranges(['domains' => [array_diff_key($listed, ['ipv4' => 1])]]), $domain,
+            ],
+            'domain: an ip_ranges domain of 5' => [
+                '/domain/example.com', $ranges(['domains' => [['domain' => 5] + $listed]]), $domain,
+            ],
+            'domain: an ip_ranges domain total "x"' => [
+                '/domain/example.com', $ranges(['domains' => [['total' => 'x'] + $listed]]), $domain,
+            ],
+            'domain: an ip_ranges domain ipv4 1.5' => [
+                '/domain/example.com', $ranges(['domains' => [['ipv4' => 1.5] + $listed]]), $domain,
+            ],
+            'domain: an ip_ranges domain ipv4 null' => [
+                '/domain/example.com', $ranges(['domains' => [['ipv4' => null] + $listed]]), $domain,
+            ],
             'entitlement: requests "5"' => ['/api/v1/entitlement', $usage(['requests' => '5']), $entitlement],
             'entitlement: window_start "x"' => ['/api/v1/entitlement', $usage(['window_start' => 'x']), $entitlement],
             'entitlement: window_start at 24:00' => [

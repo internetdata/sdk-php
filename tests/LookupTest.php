@@ -324,6 +324,90 @@ final class LookupTest extends TestCase
         );
     }
 
+    // A domain's IP ranges name each domain they are listed under, and each range the one it sits under.
+    public function testADomainsIpRangesCarryTheDomainsTheyAreListedUnder(): void
+    {
+        $stub = new Stub(['/domain/zoom.us' => Stub::ok(self::DOMAIN_BODY + ['ip_ranges' => [
+            'domain' => 'zoom.us',
+            'redirects_to' => '',
+            'total' => 3,
+            'ipv4' => 768,
+            'domains' => [
+                ['domain' => 'zoom.us', 'total' => 2, 'ipv4' => 512],
+                ['domain' => 'zoom.com', 'total' => 1, 'ipv4' => 256],
+            ],
+            'ranges' => [
+                ['range' => '192.0.2.0/24', 'name' => 'EXAMPLE-NET', 'country' => 'US', 'domain' => 'zoom.us'],
+                ['range' => '198.51.100.0/24', 'name' => 'EXAMPLE-TWO', 'country' => 'US', 'domain' => 'zoom.com'],
+                ['range' => '203.0.113.0/24', 'name' => 'EXAMPLE-THREE', 'country' => 'DE'],
+            ],
+        ]])]);
+        $client = new Client(new Options(apiKey: 'k', httpClient: $stub->client));
+
+        $ranges = $client->lookupDomain('zoom.us')->ipRanges;
+
+        self::assertInstanceOf(\InternetData\DomainIpRanges::class, $ranges);
+        self::assertSame(['zoom.us', 3, 768], [$ranges->domain, $ranges->total, $ranges->ipv4]);
+        self::assertCount(2, $ranges->domains ?? []);
+        self::assertContainsOnlyInstancesOf(\InternetData\DomainIpRangesDomain::class, $ranges->domains);
+        self::assertSame(
+            [['zoom.us', 2, 512], ['zoom.com', 1, 256]],
+            array_map(static fn ($d): array => [$d->domain, $d->total, $d->ipv4], $ranges->domains),
+        );
+        self::assertSame(
+            [['192.0.2.0/24', 'zoom.us'], ['198.51.100.0/24', 'zoom.com'], ['203.0.113.0/24', null]],
+            array_map(static fn ($r): array => [$r->range, $r->domain], $ranges->ranges),
+        );
+        self::assertSame(['EXAMPLE-NET', 'US'], [$ranges->ranges[0]->name, $ranges->ranges[0]->country]);
+        self::assertCount(1, $stub->calls, 'read at once, not retried');
+    }
+
+    // An answer that lists no domains reads them null, never an empty list, and a range's domain the same;
+    // a member served as null reads as left out, as every optional member of a domain answer does.
+    public function testIpRangesWithoutDomainsReadThemNull(): void
+    {
+        $stub = new Stub(['/domain/example.com' => [
+            Stub::ok(self::DOMAIN_BODY + ['ip_ranges' => [
+                'domain' => 'example.com',
+                'redirects_to' => '',
+                'total' => 1,
+                'ipv4' => 256,
+                'ranges' => [['range' => '192.0.2.0/24', 'name' => 'EXAMPLE-NET', 'country' => 'US']],
+            ]]),
+            Stub::ok(self::DOMAIN_BODY + ['ip_ranges' => [
+                'domain' => 'example.com',
+                'redirects_to' => '',
+                'total' => 0,
+                'ipv4' => 0,
+                'domains' => [],
+                'ranges' => [],
+            ]]),
+            Stub::ok(self::DOMAIN_BODY + ['ip_ranges' => [
+                'domain' => 'example.com',
+                'redirects_to' => '',
+                'total' => 1,
+                'ipv4' => 256,
+                'domains' => null,
+                'ranges' => [['range' => '192.0.2.0/24', 'name' => 'EXAMPLE-NET', 'country' => 'US', 'domain' => null]],
+            ]]),
+        ]]);
+        $client = new Client(new Options(apiKey: 'k', httpClient: $stub->client));
+
+        $absent = $client->lookupDomain('example.com')->ipRanges;
+        self::assertNull($absent?->domains, 'domains left out reads null');
+        self::assertSame([1, 256], [$absent->total, $absent->ipv4]);
+        self::assertNull($absent->ranges[0]->domain, 'a range\'s domain left out reads null');
+        self::assertSame('192.0.2.0/24', $absent->ranges[0]->range);
+
+        $empty = $client->lookupDomain('example.com')->ipRanges;
+        self::assertSame([], $empty?->domains, 'domains served empty stays an empty list');
+        self::assertSame([], $empty->ranges);
+
+        $nulls = $client->lookupDomain('example.com')->ipRanges;
+        self::assertNull($nulls?->domains);
+        self::assertNull($nulls->ranges[0]->domain);
+    }
+
     public function testTheNewMembersLeftOutOfAnAnswerStayNull(): void
     {
         $stub = new Stub([

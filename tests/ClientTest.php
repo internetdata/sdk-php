@@ -603,6 +603,7 @@ final class ClientTest extends TestCase
             'HostedDomains' => 'HostedDomains', 'AsnPrefix' => 'AsnPrefix', 'DomainDns' => 'DomainDns',
             'DnsAddressRecord' => 'DnsAddressRecord', 'DnsMxRecord' => 'DnsMxRecord', 'DnsNsRecord' => 'DnsNsRecord',
             'DnsCnameRecord' => 'DnsCnameRecord', 'DomainIpRanges' => 'DomainIpRanges',
+            'DomainIpRangesDomain' => 'DomainIpRangesDomain',
             'DomainIpRange' => 'DomainIpRange', 'DisposableDetail' => 'DisposableDetail',
             'DomainHost' => 'DomainHost', 'CohostedDomains' => 'CohostedDomains', 'DomainWeb' => 'DomainWeb',
             'DomainWebLinks' => 'DomainWebLinks', 'DomainRedirects' => 'DomainRedirects',

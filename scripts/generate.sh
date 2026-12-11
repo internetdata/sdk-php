@@ -47,7 +47,7 @@ SELECT="${SELECT}:BotDetail:UserAgentVerdict"
 SELECT="${SELECT}:ReverseIp:ReverseAsn"
 SELECT="${SELECT}:AsnLookupResponse:AsnPrefix:AsnHostedDomains"
 SELECT="${SELECT}:DomainLookupResponse:DomainDns:DnsAddressRecord:DnsMxRecord:DnsNsRecord"
-SELECT="${SELECT}:DnsCnameRecord:DomainIpRanges:DomainIpRange:DisposableDetail"
+SELECT="${SELECT}:DnsCnameRecord:DomainIpRanges:DomainIpRangesDomain:DomainIpRange:DisposableDetail"
 SELECT="${SELECT}:DomainHost:CohostedDomains:DomainWeb:DomainWebLinks:DomainRedirects:DomainBacklinks"
 SELECT="${SELECT}:DomainReverseIp:DomainReverseNs:DomainReverseMx:DomainCompany"
 # The batch, whose results the generator wraps in a oneOf of the three answers,
