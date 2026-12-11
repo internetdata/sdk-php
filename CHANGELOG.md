@@ -2,6 +2,15 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 3.5.0 - 2026-12-11
+
+### Features
+
+- Middleware: allowBots sends the User-Agent of 5 more named crawlers ([`e119900`](https://github.com/internetdata/sdk-php/commit/e11990011922a25b28f4a3c79c49c9abe2050511))
+- Five more crawler terms, and five more OAuth host test vectors ([`6972a1c`](https://github.com/internetdata/sdk-php/commit/6972a1c27e7f01ad428ed881e4de7a84d7c3b696))
+- Middleware: allowBots sends the User-Agent of 9 more named crawlers ([`13f1bb4`](https://github.com/internetdata/sdk-php/commit/13f1bb481223e80e86aef5c57141649abe7e58a5))
+- Read the domains an organization's IP ranges are listed under: ip_ranges.domains and a range's domain ([`770322a`](https://github.com/internetdata/sdk-php/commit/770322ae68c8e3bfb9081239e8183cec14ab8f1a))
+
 ## 3.4.1 - 2026-12-08
 
 ### Fixes
