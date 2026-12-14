@@ -26,8 +26,9 @@ final class IspproxyDetail
         public readonly ?string $lastSeen = null,
         /**
          * `high` where a proxy service is known to sell or run the address, `medium` where it runs
-         * as a proxy server whose seller isn't known, `low` where it shares a leased block with
-         * such addresses. A value the API adds reads as served.
+         * as a proxy server that no proxy service is confirmed to sell (`provider`, where set,
+         * names the likely one), `low` where it shares a leased block with such addresses. A value
+         * the API adds reads as served.
          */
         public readonly ?string $confidence = null,
     ) {
