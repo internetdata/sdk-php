@@ -137,10 +137,11 @@ final class Client
      * address is refused as a `bad_request` before anything is sent: an AS is
      * `lookupAsn`'s, and a domain `lookupDomain`'s.
      *
-     * `userAgent` is the `User-Agent` of the request you are deciding on: with
-     * every field the answer then carries `userAgent`, whose bot it names and
-     * whether this address bears that out. An empty one is none. The answer is
-     * cached apart from the address's plain answer and from another agent's.
+     * `userAgent` is the `User-Agent` of the request you are deciding on: on a
+     * paid plan that includes it the answer then carries `userAgent`, whose bot
+     * it names and whether this address bears that out. An empty one is none.
+     * The answer is cached apart from the address's plain answer and from
+     * another agent's.
      *
      * @param array{retries?: int, timeout?: float, userAgent?: ?string} $options Per-call overrides.
      * @throws InternetDataException

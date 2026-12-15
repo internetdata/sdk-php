@@ -149,7 +149,7 @@ final class Result
         public readonly ?BotDetail $bot = null,
         /**
          * The agent a `User-Agent` sent with the lookup names, and whether the address bears it
-         * out. Only on an answer to a lookup that sent one, with every field.
+         * out. Only on an answer to a lookup that sent one, on a paid plan that includes it.
          */
         public readonly ?UserAgentVerdict $userAgent = null,
         /**

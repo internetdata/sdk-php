@@ -8,7 +8,7 @@ use InternetData\Internal\Model\UserAgentVerdict as WireUserAgentVerdict;
 
 /**
  * The agent a request's `User-Agent` names, and whether the address bears it out. Present only on
- * an answer to a lookup that sent a user agent, with every field.
+ * an answer to a lookup that sent a user agent, on a paid plan that includes it.
  */
 final class UserAgentVerdict
 {
