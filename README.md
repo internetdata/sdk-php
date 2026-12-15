@@ -17,7 +17,7 @@ Requires PHP 8.2 or newer. Everything is typed, and the fields a plan leaves out
 
 ## Usage
 
-**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`, an AS's registry row, and a domain's registration and record-type flags. Past the quota, each lookup raises `quota_exceeded` until the quota resets. The Data plan answers every field, the company and its abuse contact, the VPN and proxy flags, the city, WHOIS, the services and a domain's records among them, at the volume you need ([pricing](https://internetdata.io/pricing)).
+**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`, an AS's registry row, and a domain's registration and record-type flags. Past the quota, each lookup raises `quota_exceeded` until the quota resets. A paid plan answers more, the company and its abuse contact, the VPN and proxy flags, the city, WHOIS, the services and a domain's records among them, at the volume you need ([pricing](https://internetdata.io/pricing)).
 
 ```php
 use InternetData\Client;
@@ -32,19 +32,19 @@ echo $result->asn->name;           // M247 Europe SRL
 
 ### On a paid plan
 
-A paid plan answers every field: the address's company and abuse contact, the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags as well, the detail behind each flag, the AS's type, the city, both Whois records and how many domains an address hosts. The same call then carries them:
+A paid plan answers more: the address's company and abuse contact, the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags as well, the detail behind each flag, the AS's type, the city, both Whois records and how many domains an address hosts, each on a plan that includes it. The same call then carries them:
 
 ```php
 $result = $client->lookup('146.70.116.130');
-$result->company?->name;       // 'M247 LTD Vienna Infrastructure', on a paid plan
-$result->abuse?->email;        // 'abuse@m247.ro', on a paid plan
+$result->company?->name;       // 'M247 LTD Vienna Infrastructure', on a paid plan that includes it
+$result->abuse?->email;        // 'abuse@m247.ro', on a paid plan that includes it
 $result->isVpn;                // true, on a paid plan
 $result->vpn->providerName;    // 'Mullvad', on a paid plan
 $result->location->city;       // 'Vienna', on a paid plan
-$result->bot->agents;          // ['Googlebot'] for a crawler's address, on a paid plan
+$result->bot->agents;          // ['Googlebot'] for a crawler's address, on a paid plan that includes it
 ```
 
-`isIspproxy` and `ispproxy` are paid members too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy. `ispproxy` names the `provider`, the `firstSeen` and `lastSeen` days and a `confidence` of `high`, `medium` or `low`.
+`isIspproxy` and `ispproxy` are paid members too, absent on a plan that does not include them: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy. `ispproxy` names the `provider`, the `firstSeen` and `lastSeen` days and a `confidence` of `high`, `medium` or `low`.
 
 ### An AS or a domain
 
@@ -58,10 +58,10 @@ $domain = $client->lookupDomain('example.com');
 $domain->isRegistered;   // true
 $domain->hasMx;          // whether it has MX records
 $domain->dns->mx;        // the records themselves, on a paid plan
-$domain->web->title;     // its home page's title, on a paid plan
+$domain->web->title;     // its home page's title, on a paid plan that includes it
 ```
 
-A paid plan also adds the network behind each of its addresses (`hosting`), the other domains on its first IPv4 address (`reverseIp`), the domains using it as their nameserver or mail server (`reverseNs`, `reverseMx`), the company IP Company names by it (`company`), and the domains whose home pages redirect or link to it (`redirects`, `backlinks`). `reverseIp` replaces `cohostedDomains`, which is deprecated and served beside it until the next major version.
+A paid plan also adds, by its tier, the network behind each of its addresses (`hosting`), the other domains on its first IPv4 address (`reverseIp`), the domains using it as their nameserver or mail server (`reverseNs`, `reverseMx`), the company IP Company names by it (`company`), and the domains whose home pages redirect or link to it (`redirects`, `backlinks`). Each is absent on a plan that does not include it. `reverseIp` replaces `cohostedDomains`, which is deprecated and served beside it until the next major version.
 
 An address's answer carries its `reverseIp` and an AS's its `reverseAsn`, each replacing the deprecated `hostedDomains` the same way.
 
@@ -116,7 +116,7 @@ $results = $client->lookupBatch($manyIps, ['concurrency' => 4, 'retries' => 4, '
 
 ### Is that crawler really who it says?
 
-Pass the `User-Agent` of the request you are deciding on, and on a paid plan the answer says whose bot it names and whether this address bears that out: `verified`, `spoofed`, `unverifiable` or `not_bot`. A free key's answer never carries it, and `userAgent` is then null. A batch takes one agent per address, keyed as you pass the address:
+Pass the `User-Agent` of the request you are deciding on, and on a paid plan that includes it the answer says whose bot it names and whether this address bears that out: `verified`, `spoofed`, `unverifiable` or `not_bot`. A free key's answer never carries it, and `userAgent` is then null. A batch takes one agent per address, keyed as you pass the address:
 
 ```php
 $result = $client->lookup('66.249.66.1', ['userAgent' => $_SERVER['HTTP_USER_AGENT'] ?? '']);

@@ -60,11 +60,11 @@ final class Bogon
     }
 
     /**
-     * The answer a bogon gets, in the full shape the API answers one on a paid
-     * plan: every flag present and false, every detail object present and empty
-     * (Web IP's list empty), the location, AS, company, abuse contact and both
-     * Whois records with every member empty or 0, no hostname, no hosted
-     * domains and an empty list of them, and `isBogon` true.
+     * The answer a bogon gets, in the widest shape the API answers one: every
+     * flag present and false, every detail object present and empty (Web IP's
+     * list empty), the location, AS, company, abuse contact and both Whois
+     * records with every member empty or 0, no hostname, no hosted domains and
+     * an empty list of them, and `isBogon` true.
      *
      * Note this is deliberately the WIDEST shape regardless of your plan, so do
      * not infer which fields your plan includes from a bogon answer.
