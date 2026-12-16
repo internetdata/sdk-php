@@ -2,6 +2,17 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 3.6.0 - 2026-12-16
+
+### Features
+
+- Read IP Place: isPlace and place ([`54d8b5c`](https://github.com/internetdata/sdk-php/commit/54d8b5c39af6775485e9b1176edcc86e0f55e876))
+
+### Fixes
+
+- A capped answer's message says the organization's quota is used up ([`5cbb427`](https://github.com/internetdata/sdk-php/commit/5cbb42711b03d6673dd54fd4959022601cdef0d2))
+- Middleware: allowBots sends the User-Agent of 9 more named crawlers ([`aefea45`](https://github.com/internetdata/sdk-php/commit/aefea45de7e362d714ba51a4ea7d352389d44f38))
+
 ## 3.5.0 - 2026-12-11
 
 ### Features
