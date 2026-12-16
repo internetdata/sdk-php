@@ -991,7 +991,7 @@ final class LookupTest extends TestCase
         $store = new ArrayStore();
         (new Client(new Options(apiKey: 'a', cacheStore: $store, httpClient: $stub->client)))->lookup('9.9.9.1');
         (new Client(new Options(apiKey: 'b', cacheStore: $store, httpClient: $stub->client)))->lookup('9.9.9.1');
-        (new Client(new Options(cacheStore: $store, httpClient: $stub->client)))->lookup('9.9.9.1');
+        (new Client(new Options(apiKey: 'k', cacheStore: $store, httpClient: $stub->client)))->lookup('9.9.9.1');
 
         self::assertCount(3, $stub->calls);
         self::assertCount(3, $store->values);
@@ -1033,7 +1033,7 @@ final class LookupTest extends TestCase
         $stub = self::addressStub();
         $store = new ArrayStore();
         $store->failing = true;
-        $client = new Client(new Options(cacheStore: $store, httpClient: $stub->client));
+        $client = new Client(new Options(apiKey: 'k', cacheStore: $store, httpClient: $stub->client));
 
         self::assertSame('9.9.9.1', $client->lookup('9.9.9.1')->ip);
         self::assertSame('9.9.9.2', $client->lookupBatch(['9.9.9.2'])['9.9.9.2']->ip);
@@ -1045,12 +1045,12 @@ final class LookupTest extends TestCase
     {
         $stub = self::addressStub();
         $store = new ArrayStore();
-        (new Client(new Options(cacheStore: $store, httpClient: $stub->client)))->lookup('9.9.9.1');
+        (new Client(new Options(apiKey: 'k', cacheStore: $store, httpClient: $stub->client)))->lookup('9.9.9.1');
         foreach ([['ip' => '9.9.9.1'], 'garbage', ['is_tor' => 'no']] as $bad) {
             $store->values[(string) array_key_first($store->values)] = $bad;
             self::assertSame(
                 '9.9.9.1',
-                (new Client(new Options(cacheStore: $store, httpClient: $stub->client)))->lookup('9.9.9.1')->ip,
+                (new Client(new Options(apiKey: 'k', cacheStore: $store, httpClient: $stub->client)))->lookup('9.9.9.1')->ip,
             );
         }
         self::assertCount(4, $stub->calls);
@@ -1348,6 +1348,125 @@ final class LookupTest extends TestCase
         self::assertTrue($bogon->ispproxy->isEmpty());
     }
 
+    // The corpus's `paid-every-detail` serves a populated `place`; this holds each member to the wire.
+    public function testAPlaceAddressCarriesItsOwnRow(): void
+    {
+        $body = self::corpusBody('paid-every-detail');
+        $stub = new Stub(Stub::lookups([$body->ip => Stub::ok($body)]));
+        $result = (new Client(new Options(cache: false, httpClient: $stub->client)))->lookup($body->ip);
+
+        self::assertTrue($result->isPlace);
+        self::assertNotNull($result->place);
+        self::assertFalse($result->place->isEmpty());
+        foreach (['category', 'name', 'brand', 'city', 'country', 'iata', 'confidence'] as $member) {
+            self::assertSame($body->place->{$member}, $result->place->{$member}, "place.{$member}");
+        }
+        self::assertSame($body->place->latitude, $result->place->latitude, 'place.latitude');
+        self::assertSame($body->place->longitude, $result->place->longitude, 'place.longitude');
+
+        $free = self::lookupOnce(Stub::answer('66.249.66.3', ['is_place' => true]));
+        self::assertTrue($free->isPlace, 'is_place reads as served');
+        self::assertNull($free->place, 'place left out must stay null, not empty');
+        $basics = self::lookupOnce(Stub::answer('66.249.66.4'));
+        self::assertNull($basics->isPlace, 'is_place left out must stay null, not false');
+        self::assertNull($basics->place);
+    }
+
+    // A plan without the place's own point serves `latitude` and `longitude` as null, which must read as
+    // null and never 0.0; a plan with it serves numbers, read as doubles, and a string is still refused.
+    public function testAPlaceReadsItsPointAsServedAndANullPointStaysNull(): void
+    {
+        $place = static fn (array $point): array => ['category' => 'airport', 'name' => 'Heathrow Airport',
+            'brand' => '', 'city' => 'West Drayton', 'country' => 'GB', 'iata' => 'LHR', 'confidence' => 'high',
+            ...$point];
+        $read = static fn (string $ip, array $served): Result => self::lookupOnce(
+            Stub::answer($ip, ['is_place' => true, 'place' => $served]),
+        );
+
+        $noPoint = $read('103.120.113.104', $place(['latitude' => null, 'longitude' => null]));
+        self::assertTrue($noPoint->isPlace);
+        self::assertNull($noPoint->place?->latitude, 'a null latitude reads null, never 0.0');
+        self::assertNull($noPoint->place?->longitude, 'a null longitude reads null, never 0.0');
+        self::assertSame('airport', $noPoint->place?->category);
+        self::assertSame('LHR', $noPoint->place?->iata);
+        self::assertFalse($noPoint->place?->isEmpty());
+        self::assertArrayHasKey('latitude', $noPoint->raw['place'], 'raw keeps the served null');
+        self::assertNull($noPoint->raw['place']['latitude']);
+
+        $left = $read('103.120.113.105', $place([]));
+        self::assertNull($left->place?->latitude, 'a point left out reads null');
+        self::assertNull($left->place?->longitude);
+
+        $half = $read('103.120.113.106', $place(['latitude' => null, 'longitude' => 12.5]));
+        self::assertNull($half->place?->latitude);
+        self::assertSame(12.5, $half->place?->longitude);
+
+        $numbers = $read('37.218.227.5', $place(['latitude' => 51.4775, 'longitude' => -0.46139]));
+        self::assertSame(51.4775, $numbers->place?->latitude);
+        self::assertSame(-0.46139, $numbers->place?->longitude);
+
+        $whole = $read('37.218.227.6', $place(['latitude' => 52, 'longitude' => -1]));
+        self::assertSame(52.0, $whole->place?->latitude, 'a whole number is a double');
+        self::assertSame(-1.0, $whole->place?->longitude);
+
+        $zero = $read('37.218.227.7', $place(['latitude' => 0, 'longitude' => 0.0]));
+        self::assertSame(0.0, $zero->place?->latitude, 'a served zero stays a zero');
+        self::assertSame(0.0, $zero->place?->longitude);
+
+        $empty = self::lookupOnce(Stub::answer('8.8.8.8', ['is_place' => false, 'place' => new \stdClass()]));
+        self::assertFalse($empty->isPlace);
+        self::assertNotNull($empty->place);
+        self::assertTrue($empty->place->isEmpty());
+        self::assertNull($empty->place->latitude);
+
+        foreach (['latitude' => 'x', 'longitude' => '51.4'] as $member => $wrong) {
+            $stub = new Stub(Stub::lookups([
+                '37.218.227.8' => Stub::ok(Stub::answer('37.218.227.8', [
+                    'is_place' => true, 'place' => $place([$member => $wrong]),
+                ])),
+            ]));
+            try {
+                (new Client(new Options(cache: false, retries: 0, httpClient: $stub->client)))->lookup('37.218.227.8');
+                self::fail("place.{$member} served as a string was read");
+            } catch (InternetDataException $e) {
+                self::assertSame(ErrorKind::ServerError, $e->kind, $member);
+                self::assertStringContainsString("place.{$member}", $e->getMessage());
+            }
+        }
+    }
+
+    // A place with a null point is stored and read back through a PSR-16 store as it was served.
+    public function testAPlaceWithANullPointSurvivesTheCacheStore(): void
+    {
+        $ip = '103.120.113.104';
+        $body = Stub::answer($ip, ['is_place' => true, 'place' => ['category' => 'airport', 'name' => 'Heathrow Airport',
+            'latitude' => null, 'longitude' => null, 'iata' => 'LHR']]);
+        $stub = new Stub(Stub::lookups([$ip => Stub::ok($body)]));
+        $store = new ArrayStore();
+        $client = new Client(new Options(apiKey: 'k', cacheStore: $store, httpClient: $stub->client));
+
+        $first = $client->lookup($ip);
+        $second = (new Client(new Options(apiKey: 'k', cacheStore: $store, httpClient: $stub->client)))->lookup($ip);
+
+        self::assertCount(1, $stub->calls, 'the second client read the store');
+        foreach ([$first, $second] as $result) {
+            self::assertSame('airport', $result->place?->category);
+            self::assertNull($result->place?->latitude);
+            self::assertNull($result->place?->longitude);
+        }
+    }
+
+    // A bogon is answered here in the widest shape, which carries both members.
+    public function testABogonAnswerHasThePlaceMembersFalseAndEmpty(): void
+    {
+        $bogon = (new Client(new Options()))->lookup('10.0.0.1');
+
+        self::assertFalse($bogon->isPlace);
+        self::assertNotNull($bogon->place);
+        self::assertTrue($bogon->place->isEmpty());
+        self::assertNull($bogon->place->latitude);
+    }
+
     public function testMyIpAnswersForTheCallingAddress(): void
     {
         $stub = new Stub(['/myip' => Stub::ok(Stub::answer('45.83.91.1', ['is_vpn' => true]))]);
@@ -1400,7 +1519,7 @@ final class LookupTest extends TestCase
     {
         $stub = new Stub(Stub::lookups(['9.9.9.9' => Stub::ok(Stub::answer('9.9.9.9', ['cap_reached' => true]))]));
         $store = new ArrayStore();
-        $options = static fn (): Options => new Options(cacheStore: $store, httpClient: $stub->client);
+        $options = static fn (): Options => new Options(apiKey: 'k', cacheStore: $store, httpClient: $stub->client);
 
         foreach ([new Client($options()), new Client($options()), new Client($options())] as $client) {
             try {

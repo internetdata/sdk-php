@@ -249,6 +249,51 @@ final class MiddlewareTest extends TestCase
         self::assertStringContainsString('blockCondition names isIspproxy,', $warnings[0]);
     }
 
+    // IP Place is a paid answer's: a condition on `isPlace` or on `place.category` matches a served
+    // place from a public peer, a served false passes, a place with no point is no plan gap for a
+    // condition on its category, and a free answer, which lacks both members, is a plan gap.
+    public function testAPlaceConditionBlocksAServedPlaceAndReportsAPlanGapOnAFreeBody(): void
+    {
+        $paid = self::answer('paid-every-detail');
+        $noPoint = clone $paid;
+        $noPoint->place = (object) [...(array) $paid->place, 'latitude' => null, 'longitude' => null];
+        $notPlace = self::answer('paid-full-shape');
+        $free = self::answer('free-answer');
+        $run = function (object $body, array $condition, array &$warnings): ?bool {
+            $core = self::core(new MwOptions(
+                client: self::client(self::serving($body)),
+                blockCondition: $condition,
+                onWarn: function (string $m) use (&$warnings): void {
+                    $warnings[] = $m;
+                },
+            ));
+            return $core->evaluate(new Req(ip: $body->ip))?->blocked;
+        };
+
+        $conditions = [['isPlace' => true], ['place' => ['category' => 'airport']], ['place' => ['iata' => ['LHR', 'JFK']]]];
+        foreach ([$paid, $noPoint] as $body) {
+            foreach ($conditions as $condition) {
+                $warnings = [];
+                self::assertTrue($run($body, $condition, $warnings), json_encode($condition));
+                self::assertSame([], $warnings, 'a served place is no plan gap');
+            }
+        }
+        $warnings = [];
+        self::assertFalse($run($paid, ['place' => ['category' => 'hotel']], $warnings), 'another category passes');
+        self::assertSame([], $warnings);
+        $warnings = [];
+        self::assertFalse($run($notPlace, ['isPlace' => true], $warnings));
+        self::assertSame([], $warnings, 'a served false is no plan gap');
+        $warnings = [];
+        self::assertFalse($run($notPlace, ['place' => ['category' => 'airport']], $warnings));
+        self::assertSame([], $warnings, 'an empty place is no plan gap');
+
+        $warnings = [];
+        self::assertFalse($run($free, ['isPlace' => true], $warnings));
+        self::assertCount(1, $warnings);
+        self::assertStringContainsString('blockCondition names isPlace,', $warnings[0]);
+    }
+
     // The free plan's answer leaves out the eight flags, which read null, so a condition on one is a
     // plan gap; the same flag served false on a paid answer is no gap.
     public function testAFlagTheAnswerLeavesOutIsReportedAsAPlanGap(): void

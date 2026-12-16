@@ -164,6 +164,13 @@ final class Result
         public readonly ?bool $isIspproxy = null,
         /** ISP Proxy IP's row, empty when `isIspproxy` is false. On a paid plan. */
         public readonly ?IspproxyDetail $ispproxy = null,
+        /**
+         * In IP Place: the address's range serves a place, such as an airport, a hotel or a campus.
+         * On a paid plan.
+         */
+        public readonly ?bool $isPlace = null,
+        /** IP Place's row, empty when `isPlace` is false. On a paid plan that includes it. */
+        public readonly ?PlaceDetail $place = null,
     ) {
     }
 
@@ -237,6 +244,8 @@ final class Result
             reverseIp: $w->getReverseIp() === null ? null : ReverseIp::fromWire($w->getReverseIp()),
             isIspproxy: $w->getIsIspproxy(),
             ispproxy: $w->getIspproxy() === null ? null : IspproxyDetail::fromWire($w->getIspproxy()),
+            isPlace: $w->getIsPlace(),
+            place: $w->getPlace() === null ? null : PlaceDetail::fromWire($w->getPlace()),
         );
     }
 }

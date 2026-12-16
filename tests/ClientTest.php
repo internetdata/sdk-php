@@ -594,7 +594,7 @@ final class ClientTest extends TestCase
         $lookups = [
             'LookupResponse' => 'Result', 'AsnLookupResponse' => 'AsnResult', 'DomainLookupResponse' => 'DomainResult',
             'ClassDetail' => 'ClassDetail', 'ProxyDetail' => 'ProxyDetail', 'IspproxyDetail' => 'IspproxyDetail',
-            'PubproxyDetail' => 'PubproxyDetail',
+            'PlaceDetail' => 'PlaceDetail', 'PubproxyDetail' => 'PubproxyDetail',
             'CarrierDetail' => 'CarrierDetail', 'SatelliteDetail' => 'SatelliteDetail', 'SshDetail' => 'SshDetail',
             'SmtpDetail' => 'SmtpDetail', 'WebDetail' => 'WebDetail', 'DnsResolverDetail' => 'DnsResolverDetail',
             'BitTorrentDetail' => 'BitTorrentDetail', 'BotDetail' => 'BotDetail',

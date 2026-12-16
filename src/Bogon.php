@@ -161,6 +161,8 @@ final class Bogon
             isBot: false,
             bot: new BotDetail(),
             reverseIp: new ReverseIp(total: 0, domains: []),
+            isPlace: false,
+            place: new PlaceDetail(),
         );
     }
 
