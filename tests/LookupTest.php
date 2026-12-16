@@ -991,7 +991,7 @@ final class LookupTest extends TestCase
         $store = new ArrayStore();
         (new Client(new Options(apiKey: 'a', cacheStore: $store, httpClient: $stub->client)))->lookup('9.9.9.1');
         (new Client(new Options(apiKey: 'b', cacheStore: $store, httpClient: $stub->client)))->lookup('9.9.9.1');
-        (new Client(new Options(apiKey: 'k', cacheStore: $store, httpClient: $stub->client)))->lookup('9.9.9.1');
+        (new Client(new Options(cacheStore: $store, httpClient: $stub->client)))->lookup('9.9.9.1');
 
         self::assertCount(3, $stub->calls);
         self::assertCount(3, $store->values);
@@ -1033,7 +1033,7 @@ final class LookupTest extends TestCase
         $stub = self::addressStub();
         $store = new ArrayStore();
         $store->failing = true;
-        $client = new Client(new Options(apiKey: 'k', cacheStore: $store, httpClient: $stub->client));
+        $client = new Client(new Options(cacheStore: $store, httpClient: $stub->client));
 
         self::assertSame('9.9.9.1', $client->lookup('9.9.9.1')->ip);
         self::assertSame('9.9.9.2', $client->lookupBatch(['9.9.9.2'])['9.9.9.2']->ip);
@@ -1045,12 +1045,12 @@ final class LookupTest extends TestCase
     {
         $stub = self::addressStub();
         $store = new ArrayStore();
-        (new Client(new Options(apiKey: 'k', cacheStore: $store, httpClient: $stub->client)))->lookup('9.9.9.1');
+        (new Client(new Options(cacheStore: $store, httpClient: $stub->client)))->lookup('9.9.9.1');
         foreach ([['ip' => '9.9.9.1'], 'garbage', ['is_tor' => 'no']] as $bad) {
             $store->values[(string) array_key_first($store->values)] = $bad;
             self::assertSame(
                 '9.9.9.1',
-                (new Client(new Options(apiKey: 'k', cacheStore: $store, httpClient: $stub->client)))->lookup('9.9.9.1')->ip,
+                (new Client(new Options(cacheStore: $store, httpClient: $stub->client)))->lookup('9.9.9.1')->ip,
             );
         }
         self::assertCount(4, $stub->calls);
@@ -1519,7 +1519,7 @@ final class LookupTest extends TestCase
     {
         $stub = new Stub(Stub::lookups(['9.9.9.9' => Stub::ok(Stub::answer('9.9.9.9', ['cap_reached' => true]))]));
         $store = new ArrayStore();
-        $options = static fn (): Options => new Options(apiKey: 'k', cacheStore: $store, httpClient: $stub->client);
+        $options = static fn (): Options => new Options(cacheStore: $store, httpClient: $stub->client);
 
         foreach ([new Client($options()), new Client($options()), new Client($options())] as $client) {
             try {
