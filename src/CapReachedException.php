@@ -20,7 +20,7 @@ namespace InternetData;
  */
 final class CapReachedException extends InternetDataException
 {
-    public const MESSAGE = "this organization's lookups with every field are used up; this answer has the basics";
+    public const MESSAGE = "this organization's quota is used up; this answer has the basics";
 
     /** @param T $result The answer, as the call returns one. */
     public function __construct(public readonly Result|AsnResult|DomainResult $result)
