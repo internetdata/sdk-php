@@ -329,8 +329,7 @@ final class ConformanceTest extends TestCase
         $stub = new Stub();
         $client = new Client(new Options(httpClient: $stub->client));
         $bogon = self::$data['bogonResponse'];
-        // The corpus's `answer` leaves out is_place and place, which its own flagsFalse and emptyObjects name.
-        $answer = $bogon['answer'] + array_fill_keys($bogon['flagsFalse'], false) + array_fill_keys($bogon['emptyObjects'], []);
+        $answer = $bogon['answer'];
 
         foreach (['10.0.0.1' => $client->lookup('10.0.0.1'), '::1' => $client->lookupBatch(['::1'])['::1']] as $ip => $result) {
             self::assertInstanceOf(Result::class, $result, $ip);
