@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 3.6.1 - 2026-12-19
+
+### Fixes
+
+- Require guzzle 7.19.1 and psr7 2.13.4, past their security fixes ([`2975cf6`](https://github.com/internetdata/sdk-php/commit/2975cf68361bce21ad411c465405eb4944092a95))
+- Re-pin the spec to 2026.12.19: other_origins items are int64 ([`70cc5aa`](https://github.com/internetdata/sdk-php/commit/70cc5aa153d9ccd6ef15535ae79da16c0628dacf))
+- Middleware: allowBots sends the User-Agent of 7 more named crawlers ([`d7fe83b`](https://github.com/internetdata/sdk-php/commit/d7fe83bba445d4eaa7d9f12f4e0395a5b4e243d6))
+- Middleware: allowBots sends the User-Agent of 2 more named crawlers ([`4807a94`](https://github.com/internetdata/sdk-php/commit/4807a94ce8577998def4c5d89dbc8790afb4b80f))
+- Middleware: allowBots sends the User-Agent of 4 more named crawlers ([`b3eda23`](https://github.com/internetdata/sdk-php/commit/b3eda23f498bd43c1b7895af718e71647b0c33a3))
+
 ## 3.6.0 - 2026-12-16
 
 ### Features
