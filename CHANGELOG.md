@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 3.6.2 - 2026-12-21
+
+### Fixes
+
+- Middleware: a NaN bound is refused when built ([`4406af6`](https://github.com/internetdata/sdk-php/commit/4406af6117a6b0520fa4b2e9a42df63425122034))
+- Middleware: allowBots sends the User-Agent of 6 more named crawlers ([`e9bb0be`](https://github.com/internetdata/sdk-php/commit/e9bb0be389d2469ed33e191331e16d46c6d89b05))
+- Middleware: allowBots sends the User-Agent of 6 more named crawlers ([`0d690bb`](https://github.com/internetdata/sdk-php/commit/0d690bb7c42fcaf8103f44f311671d78868fc8dd))
+
 ## 3.6.1 - 2026-12-19
 
 ### Fixes
