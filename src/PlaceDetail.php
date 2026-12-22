@@ -35,7 +35,7 @@ final class PlaceDetail
         public readonly ?string $country = null,
         /** An airport's three-letter IATA code, empty for any other place. */
         public readonly ?string $iata = null,
-        /** `high` where the range serves the place named, `medium` where it may serve any of an operator's sites. */
+        /** `high` or `medium`: how sure we are that the range serves the place, `medium` less sure than `high`. */
         public readonly ?string $confidence = null,
     ) {
     }
