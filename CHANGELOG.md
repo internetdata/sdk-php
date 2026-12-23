@@ -2,6 +2,20 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 3.6.3 - 2026-12-23
+
+### Fixes
+
+- Middleware: allowBots remembers only a public address ([`f3c43e7`](https://github.com/internetdata/sdk-php/commit/f3c43e70c79794ec9f97b7435a7697a9dbe7c762))
+- Middleware: name a zoned address without its zone in the warning ([`c0db219`](https://github.com/internetdata/sdk-php/commit/c0db219854794dd57dd48154963c64602d3611b0))
+- Middleware: warn of a non-public client address once, whatever the address ([`c3caba1`](https://github.com/internetdata/sdk-php/commit/c3caba11dc5e84260e745dca5aca021636a49c0a))
+- Judge a zoned IPv6 address without its zone ([`ec9a6ab`](https://github.com/internetdata/sdk-php/commit/ec9a6ab6bf88a791d375c50006cf4f7b4cd47b90))
+- Cache: one entry for every spelling of an IPv6 address ([`bd5f5c5`](https://github.com/internetdata/sdk-php/commit/bd5f5c5ad7536ade996383063bfc3147bc263b4a))
+- Spec 2026.12.22.2: a spent quota, and is_tor as any Tor node ([`243a33d`](https://github.com/internetdata/sdk-php/commit/243a33d1d9d9729c0468ee4016154fda216fc2c5))
+- Middleware: allowBots sends the User-Agent of 14 more named crawlers ([`90a6121`](https://github.com/internetdata/sdk-php/commit/90a61214b611007aa54fb6da10c551c6731ade01))
+- Spec 2026.12.22: the 429 for keyless lookups, and how sure a confidence is ([`e76a716`](https://github.com/internetdata/sdk-php/commit/e76a716e2c5b1cd8161e9d0c657b196da210cd5f))
+- Middleware: allowBots sends the User-Agent of Klaviyo's crawler ([`ff5f5e9`](https://github.com/internetdata/sdk-php/commit/ff5f5e973dfb68e485d9901762d5fad7ae955821))
+
 ## 3.6.2 - 2026-12-21
 
 ### Fixes
