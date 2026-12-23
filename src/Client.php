@@ -281,14 +281,15 @@ final class Client
         foreach ($ips as $ip) {
             $seen[$ip] = true;
         }
-        // An IPv4-mapped address is looked up as the IPv4 address it carries, and its
-        // answer keyed as the caller passed it. Each pair of address and user agent
-        // is asked once: an answer with an agent is not the address's plain one.
+        // An IPv4-mapped address is looked up as the IPv4 address it carries, any other IPv6
+        // address in its canonical text, and each answer keyed as the caller passed it. Each
+        // pair of address and user agent is asked once: an answer with an agent is not the
+        // address's plain one.
         $asked = array_map(strval(...), array_keys($seen));
         $keys = [];
         $pairs = [];
         foreach ($asked as $i => $ip) {
-            $wire = Bogon::unmapped($ip);
+            $wire = self::wire($ip);
             $agent = $agents[$ip] ?? '';
             $keys[$i] = self::cacheKey($wire, $agent);
             $pairs[$keys[$i]] ??= [$wire, $agent];
@@ -406,8 +407,7 @@ final class Client
     /** @param array{retries?: int, timeout?: float, userAgent?: ?string} $options */
     private function lookupAsync(string $ip, array $options): PromiseInterface
     {
-        // Judged, sent and cached as the IPv4 address an IPv4-mapped one carries.
-        $ip = Bogon::unmapped($ip);
+        $ip = self::wire($ip);
         // The API answers an AS or a domain at this path too, as an answer this
         // call cannot read: a domain cost three retried server_errors.
         if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
@@ -439,6 +439,17 @@ final class Client
                 return self::uncapped($result);
             },
         );
+    }
+
+    /**
+     * The address as it is judged, sent and cached: canonical, so every spelling of it is one
+     * cache entry and one request. A bogon keeps the text it came as, which its local answer
+     * carries as `ip`.
+     */
+    private static function wire(string $ip): string
+    {
+        $ip = Bogon::unmapped($ip);
+        return Bogon::isBogon($ip) ? $ip : Bogon::canonical($ip);
     }
 
     /**

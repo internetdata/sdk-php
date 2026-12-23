@@ -193,6 +193,8 @@ final class Core
         if ($header === null || $header === '' || !self::namesCrawler($header)) {
             return null;
         }
+        // Every spelling of an address a header selector can hand over shares one bound.
+        $ip = Bogon::canonical($ip);
         $store = $this->client->cacheStore();
         if ($store !== null) {
             try {

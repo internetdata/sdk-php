@@ -60,6 +60,22 @@ final class Bogon
     }
 
     /**
+     * The text an address is sent, cached and counted as: the IPv4 address an IPv4-mapped one
+     * carries, any other IPv6 address as RFC 5952 writes it, and any other string as given.
+     *
+     * @internal Not part of the API.
+     */
+    public static function canonical(string $ip): string
+    {
+        $ip = self::unmapped($ip);
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+            return $ip;
+        }
+        $packed = inet_pton($ip);
+        return $packed === false ? $ip : (string) inet_ntop($packed);
+    }
+
+    /**
      * The answer a bogon gets, in the widest shape the API answers one: every
      * flag present and false, every detail object present and empty (Web IP's
      * list empty), the location, AS, company, abuse contact and both Whois
