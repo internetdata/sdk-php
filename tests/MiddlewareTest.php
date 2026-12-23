@@ -1436,6 +1436,95 @@ final class MiddlewareTest extends TestCase
         self::assertNull($agents[array_key_last($agents)]);
     }
 
+    /** @return array<string, array{0: bool}> */
+    public static function recordHomes(): array
+    {
+        return ['in memory' => [false], 'in the client\'s store' => [true]];
+    }
+
+    /**
+     * Only a public address is ever judged, so only one is remembered: a bogon is answered locally,
+     * and a zoned address or other text is refused. A visitor writing a new one a request into a
+     * header the selector trusts would otherwise make a new record each time.
+     */
+    #[DataProvider('recordHomes')]
+    public function testNoAgentIsRememberedForAnythingButAPublicAddress(bool $stored): void
+    {
+        $store = $stored ? new ArrayStore() : null;
+        $agents = [];
+        $core = self::core(new MwOptions(
+            client: self::botsAddress($agents, store: $store),
+            ipSelector: self::selectors()->header('X-Client-IP'),
+            blockCondition: ['isBot' => true],
+            allowBots: true,
+            onMissingField: 'ignore',
+            onWarn: static function (string $m): void {
+            },
+        ));
+
+        $notPublic = [
+            '10.0.0.1', '127.0.0.1', '::1', 'fd00::7', 'fe80::1%eth0', self::PEER . '%eth0',
+            '2606:4700:4700::1111%eth0', '2606:4700:4700::1111%' . str_repeat('z', 8000),
+            'not an address', str_repeat('a', 8192),
+        ];
+        foreach ($notPublic as $ip) {
+            $core->evaluate(new Req(['x-client-ip' => $ip]), self::crawler(1));
+        }
+        for ($n = 0; $n < 2000; $n++) {
+            $core->evaluate(new Req(['x-client-ip' => str_pad("visitor {$n} ", 8192, 'x')]), self::crawler(1));
+        }
+
+        self::assertSame([], self::remembered($core, $store));
+        self::assertSame([], array_values(array_filter($agents)), 'and no agent was sent');
+    }
+
+    /** Zones and other spellings of one public address neither add a record nor start its bound over. */
+    #[DataProvider('recordHomes')]
+    public function testOnePublicAddressKeepsOneRecordHoweverItIsWritten(bool $stored): void
+    {
+        $store = $stored ? new ArrayStore() : null;
+        $agents = [];
+        $core = self::core(new MwOptions(
+            client: self::botsAddress($agents, store: $store),
+            ipSelector: self::selectors()->header('X-Client-IP'),
+            blockCondition: ['isBot' => true],
+            allowBots: true,
+            onMissingField: 'ignore',
+        ));
+        $eval = fn (string $ip, int $n): ?Lookup => $core->evaluate(new Req(['x-client-ip' => $ip]), self::crawler($n));
+
+        for ($n = 1; $n <= 4; $n++) {
+            $eval('2606:4700:4700::1111', $n);
+        }
+        $record = self::remembered($core, $store);
+        self::assertCount(1, $record);
+
+        foreach (['2606:4700:4700::1111%1', '2606:4700:4700::1111%2'] as $zoned) {
+            $eval($zoned, 5);
+            self::assertNull($agents[array_key_last($agents)] ?? null, $zoned);
+        }
+        self::assertTrue($eval('2606:4700:4700:0:0:0:0:1111', 5)?->blocked, 'another spelling is past the bound too');
+        self::assertNull($agents[array_key_last($agents)]);
+        self::assertSame($record, self::remembered($core, $store));
+
+        $eval('::ffff:' . self::PEER, 1);
+        $eval(self::PEER, 2);
+        self::assertCount(2, self::remembered($core, $store), 'a mapped address is the IPv4 address it carries');
+    }
+
+    /** @return array<string, mixed> The crawler-agent records, wherever this core keeps them. */
+    private static function remembered(Core $core, ?ArrayStore $store): array
+    {
+        if ($store === null) {
+            return (new \ReflectionProperty(Core::class, 'agents'))->getValue($core);
+        }
+        return array_filter(
+            $store->values,
+            static fn (string $key): bool => str_starts_with($key, 'internetdata.agents.'),
+            ARRAY_FILTER_USE_KEY,
+        );
+    }
+
     public function testPastTheBoundAnAddressItsOperatorVouchesForStillPasses(): void
     {
         $agents = [];
