@@ -702,7 +702,7 @@ final class LookupTest extends TestCase
         $client = new Client(new Options(retries: 3, httpClient: $stub->client));
 
         $notAddresses = ['example.com', 'AS15169', '15169', 'notanip', '', ' 9.9.9.1', '9.9.9.1/32', '256.1.1.1'];
-        foreach ([...$notAddresses, 'fe80::1%eth0'] as $not) {
+        foreach ([...$notAddresses, '10.0.0.1%eth0', 'fe80::1%'] as $not) {
             try {
                 $client->lookup($not);
                 self::fail(json_encode($not) . ' was looked up');

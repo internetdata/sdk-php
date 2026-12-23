@@ -26,6 +26,7 @@ use Psr\SimpleCache\CacheInterface;
  * One IPv6 address has many spellings, and the API answers `ip` in one of them whichever it was
  * asked about. A client that keyed its cache on the text it was handed asked for each spelling
  * again, and the middleware's bound of four crawler agents an address let four through for each.
+ * A zone names an interface of the host that wrote it and is no part of the address.
  */
 final class Ipv6SpellingsTest extends TestCase
 {
@@ -172,12 +173,51 @@ final class Ipv6SpellingsTest extends TestCase
         self::assertSame([], $stub->calls);
     }
 
+    public function testAZonedBogonIsAnsweredLocallyUnderItsOwnText(): void
+    {
+        $stub = new Stub();
+        $client = new Client(new Options(httpClient: $stub->client, retries: 0));
+        $zoned = ['fe80::1%eth0', '::1%lo', 'FE80:0:0:0:0:0:0:1%12', '::ffff:10.0.0.1%eth0'];
+        foreach ($zoned as $ip) {
+            $result = $client->lookup($ip);
+            self::assertTrue($result->isBogon, $ip);
+            self::assertSame($ip, $result->ip);
+        }
+        $batch = $client->lookupBatch($zoned);
+        self::assertSame($zoned, array_keys($batch));
+        foreach ($zoned as $ip) {
+            self::assertInstanceOf(Result::class, $batch[$ip], $ip);
+            self::assertTrue($batch[$ip]->isBogon, $ip);
+            self::assertSame($ip, $batch[$ip]->ip);
+        }
+        self::assertSame([], $stub->calls);
+    }
+
+    public function testAZonedPublicAddressIsSentAsWritten(): void
+    {
+        $zoned = '2606:4700:4700::1111%eth0';
+        $refused = ['status' => 400, 'body' => ['error' => 'not a valid IP address, AS number or domain']];
+        $stub = new Stub(Stub::lookups([$zoned => $refused]));
+        $client = new Client(new Options(httpClient: $stub->client, retries: 0));
+        try {
+            $client->lookup($zoned);
+            self::fail('the API refuses a zone');
+        } catch (InternetDataException $e) {
+            self::assertSame(ErrorKind::BadRequest, $e->kind);
+            self::assertSame(400, $e->status);
+        }
+        self::assertSame(['/' . $zoned], $stub->calls);
+
+        $client->lookupBatch([$zoned]);
+        self::assertSame(['ips' => [$zoned]], self::bodies($stub)[1]);
+    }
+
     public function testAnIpv4AddressAndAStringThatIsNoAddressAreLeftAsGiven(): void
     {
         $stub = new Stub(Stub::lookups(['8.8.8.8' => Stub::ok(Stub::answer('8.8.8.8'))]));
         $client = new Client(new Options(httpClient: $stub->client, retries: 0));
         $client->lookup('8.8.8.8');
-        foreach (['2606:4700:4700::GGGG', '2606:4700:4700::1111::'] as $not) {
+        foreach (['2606:4700:4700::GGGG', '10.0.0.1%eth0'] as $not) {
             try {
                 $client->lookup($not);
                 self::fail("{$not} is no address");

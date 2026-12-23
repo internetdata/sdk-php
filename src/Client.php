@@ -409,8 +409,9 @@ final class Client
     {
         $ip = self::wire($ip);
         // The API answers an AS or a domain at this path too, as an answer this
-        // call cannot read: a domain cost three retried server_errors.
-        if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
+        // call cannot read: a domain cost three retried server_errors. A zone is
+        // no part of the address, so it is left out of the check.
+        if (filter_var(Bogon::unzoned($ip), FILTER_VALIDATE_IP) === false) {
             return Create::rejectionFor(new InternetDataException(
                 ErrorKind::BadRequest,
                 sprintf(

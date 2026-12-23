@@ -19,11 +19,12 @@ final class Bogon
      * including the IPv6 equivalents and the 6to4 and Teredo ranges that wrap
      * them.
      *
-     * The client answers them itself, so they never cost a request.
+     * The client answers them itself, so they never cost a request. An IPv6 address with a
+     * zone (`fe80::1%eth0`) is judged without it.
      */
     public static function isBogon(string $ip): bool
     {
-        $ip = self::unmapped($ip);
+        $ip = self::unmapped(self::unzoned($ip));
         if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
             return false;
         }
@@ -57,6 +58,21 @@ final class Bogon
             return $ip;
         }
         return (string) inet_ntop(substr($packed, 12));
+    }
+
+    /**
+     * An IPv6 address without its zone, and any other string as given. The zone names an
+     * interface of the machine that wrote it, so it is cut from the text, never resolved.
+     *
+     * @internal Not part of the API.
+     */
+    public static function unzoned(string $ip): string
+    {
+        $at = strpos($ip, '%');
+        if ($at === false || $at === strlen($ip) - 1 || !str_contains(substr($ip, 0, $at), ':')) {
+            return $ip;
+        }
+        return substr($ip, 0, $at);
     }
 
     /**
