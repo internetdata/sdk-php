@@ -203,7 +203,7 @@ try {
 
 `kind` is one of `bad_request`, `unauthorized`, `forbidden`, `rate_limited`, `quota_exceeded`, `server_error` or `network`. The message is the API's own, and a database call's is its result code, so a refusal says which refusal it was: `NOT_LICENSED` and `LICENSE_EXPIRED` are both a `forbidden`, and only one of them is fixed by renewing.
 
-Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; but a 429 without `Retry-After` is `quota_exceeded`: the organization's quota is spent (or a paid key's overage cap is reached), and it lasts until the quota resets, so the library never retries it. A proxy in between can send one too. The database API has no quota, so you won't see `quota_exceeded` from it.
+Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; but a 429 without `Retry-After` is `quota_exceeded`: the organization's quota is spent (or a paid key's overage cap is reached), and an address using no key has its own quota too. It lasts until the quota resets, so the library never retries it. A proxy in between can send one too. The database API has no quota, so you won't see `quota_exceeded` from it.
 
 ### A spent quota
 

@@ -30,7 +30,7 @@ final class Result
          * request.
          */
         public readonly bool $isBogon,
-        /** In Tor IP: a Tor exit. */
+        /** In Tor IP: a Tor node. */
         public readonly bool $isTor,
         /** In Relay IP: an anonymizing relay such as iCloud Private Relay. */
         public readonly bool $isRelay,
