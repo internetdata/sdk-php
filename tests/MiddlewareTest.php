@@ -987,6 +987,28 @@ final class MiddlewareTest extends TestCase
         self::assertMatchesRegularExpression('/^internetdata\.warned\.[0-9a-f]{40}$/', array_key_first($store->values));
     }
 
+    /** A zone is any text at all, so a header a visitor writes could otherwise put its own words in the log. */
+    public function testTheNonPublicAddressWarningNamesAZonedAddressWithoutItsZone(): void
+    {
+        $case = self::corpus()['middleware']['bogonWarning']['zoned'];
+        $warnings = [];
+        $lookup = self::core(new MwOptions(
+            client: self::client(new Stub()),
+            ipSelector: self::selectors()->header('X-Client-IP'),
+            onWarn: function (string $m) use (&$warnings): void {
+                $warnings[] = $m;
+            },
+        ))->evaluate(new Req(['x-client-ip' => $case['ip']]));
+
+        self::assertTrue($lookup?->result?->isBogon);
+        self::assertSame($case['ip'], $lookup->ip, 'the lookup keeps the text as selected');
+        self::assertCount(1, $warnings);
+        self::assertStringContainsString("as {$case['names']}, which is not a public address", $warnings[0]);
+        self::assertStringNotContainsString('%', $warnings[0]);
+        self::assertStringNotContainsString("\x1b", $warnings[0]);
+        self::assertStringNotContainsString('forged', $warnings[0]);
+    }
+
     public function testAMissingMemberWarnsOnceOrThrowsOnRequest(): void
     {
         $free = self::client(self::serving(self::answer('free-answer')));
