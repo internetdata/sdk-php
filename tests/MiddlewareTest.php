@@ -914,6 +914,79 @@ final class MiddlewareTest extends TestCase
         self::assertStringContainsString('not a public address', $warnings[0]);
     }
 
+    public function testTheNonPublicAddressWarningIsGivenOnceWhateverTheAddress(): void
+    {
+        $case = self::corpus()['middleware']['bogonWarning'];
+        $free = self::answer('free-answer');
+        $stub = self::serving($free);
+        $warnings = [];
+        $core = self::core(new MwOptions(
+            client: self::client($stub),
+            ipSelector: self::selectors()->header('X-Client-IP'),
+            blockCondition: ['isHosting' => true],
+            onWarn: function (string $m) use (&$warnings): void {
+                $warnings[] = $m;
+            },
+        ));
+
+        foreach ($case['ips'] as $ip) {
+            self::assertTrue($core->evaluate(new Req(['x-client-ip' => $ip]))?->result?->isBogon, $ip);
+        }
+        self::assertSame([], $stub->calls);
+        self::assertCount($case['warnings'], $warnings, $case['why']);
+        self::assertStringContainsString("as {$case['ips'][0]}, which is not a public address", $warnings[0]);
+
+        foreach ([1, 2] as $_) {
+            $core->evaluate(new Req(['x-client-ip' => $free->ip]));
+        }
+        self::assertCount($case['warnings'] + 1, $warnings, 'a warning of another kind still comes out, once');
+        self::assertStringContainsString('isHosting', $warnings[$case['warnings']]);
+    }
+
+    public function testTwentyThousandPrivateAddressesAreOneWarningAndOneRememberedEntry(): void
+    {
+        $stub = new Stub();
+        $warnings = [];
+        $core = self::core(new MwOptions(
+            client: self::client($stub),
+            ipSelector: self::selectors()->header('X-Client-IP'),
+            onWarn: function (string $m) use (&$warnings): void {
+                $warnings[] = $m;
+            },
+        ));
+        for ($n = 0; $n < 20_000; $n++) {
+            $core->evaluate(new Req(['x-client-ip' => '10.' . intdiv($n, 250) . '.' . ($n % 250) . '.1']));
+        }
+
+        self::assertCount(1, $warnings);
+        self::assertCount(1, (new \ReflectionProperty(Core::class, 'warned'))->getValue($core));
+        self::assertSame([], $stub->calls);
+    }
+
+    /**
+     * Under PHP-FPM every request builds its own core, so the record of a warning is the client's
+     * PSR-16 store, and it holds one entry however many addresses arrive.
+     */
+    public function testTwentyThousandPrivateAddressesLeaveOneWarningInTheClientsStore(): void
+    {
+        $store = new ArrayStore();
+        $client = new Client(new Options(cacheStore: $store, httpClient: (new Stub())->client));
+        $warnings = [];
+        for ($n = 0; $n < 20_000; $n++) {
+            self::core(new MwOptions(
+                client: $client,
+                ipSelector: self::selectors()->header('X-Client-IP'),
+                onWarn: function (string $m) use (&$warnings): void {
+                    $warnings[] = $m;
+                },
+            ))->evaluate(new Req(['x-client-ip' => 'fd00::' . dechex($n + 1)]));
+        }
+
+        self::assertCount(1, $warnings);
+        self::assertCount(1, $store->values);
+        self::assertMatchesRegularExpression('/^internetdata\.warned\.[0-9a-f]{40}$/', array_key_first($store->values));
+    }
+
     public function testAMissingMemberWarnsOnceOrThrowsOnRequest(): void
     {
         $free = self::client(self::serving(self::answer('free-answer')));
