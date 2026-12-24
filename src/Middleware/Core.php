@@ -117,7 +117,7 @@ final class Core
      *
      * @param ?string $userAgent The request's own `User-Agent` header, sent with the
      *     lookup when `allowBots` is on and it names a crawler; any other, null or
-     *     empty sends none.
+     *     empty sends none. Only its first 1,024 bytes are read.
      */
     public function evaluate(mixed $request, ?string $userAgent = null): ?Lookup
     {
@@ -213,7 +213,8 @@ final class Core
      */
     private function claim(string $ip, ?string $header): ?string
     {
-        if ($header === null || $header === '' || !self::namesCrawler($header)) {
+        $header = $header === null ? '' : self::head($header);
+        if ($header === '' || !self::namesCrawler($header)) {
             return null;
         }
         // Only a public address is judged, so only one is remembered, under its canonical text:
@@ -252,6 +253,23 @@ final class Core
         }
         $this->remember($ip, $expires, $known);
         return $claim;
+    }
+
+    /**
+     * The first 1,024 bytes of an agent, which is all the API reads, cut between two characters. The
+     * agent travels in the URL, where one much longer fails the lookup, and the request would pass.
+     */
+    private static function head(string $agent): string
+    {
+        if (strlen($agent) <= self::AGENT_BYTES) {
+            return $agent;
+        }
+        $end = self::AGENT_BYTES;
+        // A byte 10xxxxxx continues a character, which is four bytes at most.
+        while ($end > self::AGENT_BYTES - 3 && (ord($agent[$end]) & 0xC0) === 0x80) {
+            $end--;
+        }
+        return substr($agent, 0, $end);
     }
 
     /**

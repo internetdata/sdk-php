@@ -1046,6 +1046,26 @@ final class MiddlewareTest extends TestCase
         self::assertCount(1, $warnings);
     }
 
+    public function testALongAgentIsCutToItsFirstKilobyteOnACharacterBoundary(): void
+    {
+        $long = self::corpus()['middleware']['longAgent'];
+        foreach ($long['agents'] as $agent) {
+            $header = $agent['prefix'] . str_repeat($agent['repeat'], $agent['times']);
+            $stub = self::serving(Stub::answer(self::PUBLIC_IP, ['is_vpn' => true]));
+            $lookup = self::core(new MwOptions(
+                client: self::client($stub),
+                blockCondition: self::toIdiom($long['condition']),
+                allowBots: true,
+                onWarn: static function (string $m): void {
+                },
+            ))->evaluate(new Req(ip: $long['ip']), $header);
+
+            self::assertSame($long['expect']['blocked'], $lookup?->blocked);
+            self::assertCount($long['expect']['requests'], $stub->calls);
+            self::assertSame(substr($header, 0, $agent['sentBytes']), self::sentQuery($stub)['user_agent'] ?? null);
+        }
+    }
+
     // A term of `''` never matches an absent member: an answer without a company or an AS type reads
     // them null, so `company.name: ''` and `asn.type: ''` are plan gaps, never matches. Before 3.0.0 the
     // absent company read as an object whose name was `''`, and the term matched it.
