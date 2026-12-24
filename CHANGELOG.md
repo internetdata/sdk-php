@@ -2,6 +2,24 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 3.7.0 - 2026-12-24
+
+### Features
+
+- Middleware: log a refused key, a failed lookup and a missing key ([`8f1442c`](https://github.com/internetdata/sdk-php/commit/8f1442c9213b2a227b590de810b322c0c2e13885))
+- Middleware: report a misspelled bound operator by its path ([`adb3981`](https://github.com/internetdata/sdk-php/commit/adb39818f8185b584a8fe8ea831095dcf3c4900e))
+
+### Fixes
+
+- Middleware: send at most the first 1,024 bytes of a User-Agent ([`c414bb3`](https://github.com/internetdata/sdk-php/commit/c414bb33a1a87608e837c817fd2923b9c8366b80))
+- Middleware: refuse a skip or an ipSelector that cannot be called when it is built ([`fcef017`](https://github.com/internetdata/sdk-php/commit/fcef017daf732e375af1c6d3d6b22fe44d4bed72))
+- Middleware: refuse an onWarn or onError that cannot be called, too ([`f6669e4`](https://github.com/internetdata/sdk-php/commit/f6669e4e123c11fc9a60277d9745d98045d3d322))
+- Middleware: allowBots sends the User-Agent of 8 more named crawlers ([`8591eda`](https://github.com/internetdata/sdk-php/commit/8591eda68e114a19f53397d83b20b12345220698))
+- Refuse a NaN or infinite cache TTL when the client is built ([`ad1577d`](https://github.com/internetdata/sdk-php/commit/ad1577d1f3ffae96c80c356be95708fdf38301d0))
+- Refuse a batch entry that is not a string before anything is sent ([`3a7e4a3`](https://github.com/internetdata/sdk-php/commit/3a7e4a3e4e1faa86a29d41d843285836eeeb699d))
+- Refuse a build that ends in a newline before the request ([`2158788`](https://github.com/internetdata/sdk-php/commit/2158788b188d234c1b5bf8ab73a4c66c2c021896))
+- Name the SDK in the User-Agent of a database transfer ([`899c20a`](https://github.com/internetdata/sdk-php/commit/899c20ab4ed289b00525f2693d6ab1087cef2eb6))
+
 ## 3.6.3 - 2026-12-23
 
 ### Fixes
