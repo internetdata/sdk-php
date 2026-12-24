@@ -1066,6 +1066,20 @@ final class MiddlewareTest extends TestCase
         }
     }
 
+    public function testASkipOrAnIpSelectorThatCannotBeCalledIsRefusedWhenBuilt(): void
+    {
+        foreach (['skip', 'ipSelector'] as $name) {
+            foreach (['App\\Missing::method', ['App\\Missing', 'method'], 'not a function'] as $given) {
+                try {
+                    self::core(new MwOptions(...['client' => new Client(new Options()), $name => $given]));
+                    self::fail("the core took a {$name} it cannot call");
+                } catch (\InvalidArgumentException $e) {
+                    self::assertStringContainsString("{$name} must be callable", $e->getMessage());
+                }
+            }
+        }
+    }
+
     // A term of `''` never matches an absent member: an answer without a company or an AS type reads
     // them null, so `company.name: ''` and `asn.type: ''` are plan gaps, never matches. Before 3.0.0 the
     // absent company read as an object whose name was `''`, and the term matched it.

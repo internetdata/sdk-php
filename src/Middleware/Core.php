@@ -78,6 +78,14 @@ final class Core
         callable $defaultIpSelector,
     ) {
         Condition::validate($options->blockCondition);
+        // Either one that cannot be called fails every request, so it is refused here.
+        foreach (['skip' => $options->skip, 'ipSelector' => $options->ipSelector] as $name => $given) {
+            if ($given !== null && !is_callable($given)) {
+                throw new \InvalidArgumentException(
+                    "internetdata: {$name} must be callable, got " . get_debug_type($given)
+                );
+            }
+        }
         $this->selector = $options->ipSelector ?? $defaultIpSelector;
         $this->client = $options->client ?? new Client(new ClientOptions(
             apiKey: $options->apiKey,
