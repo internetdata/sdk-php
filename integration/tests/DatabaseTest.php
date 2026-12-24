@@ -22,14 +22,12 @@ use PHPUnit\Framework\TestCase;
  */
 final class DatabaseTest extends TestCase
 {
-    // The two smallest published databases, and the only ones the SDK CI
-    // organization licenses. If a license changes, the listing assertion below
-    // fails first and names this constant.
+    // Moved by name. If its license changes, the listing assertion below fails
+    // first and names this constant.
     private const DATABASE_ID = 'bogon_ip_v1';
     private const FORMAT = 'csvgz';
-    // 8 MiB against a sub-kilobyte file. Four orders of magnitude of headroom, so
-    // tripping it means the suite is pointed somewhere unintended, which is
-    // exactly when a transfer must not go ahead.
+    // Past this the file is not moved: either the suite is pointed somewhere
+    // unintended, or the database has outgrown CI.
     private const CEILING = 8 * 1024 * 1024;
 
     private const STANDINGS = ['licensed', 'expired', 'unlicensed'];

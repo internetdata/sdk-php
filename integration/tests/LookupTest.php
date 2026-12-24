@@ -8,7 +8,6 @@ use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\HandlerStack;
 use InternetData\AsnResult;
 use InternetData\Bogon;
-use InternetData\CapReachedException;
 use InternetData\Client;
 use InternetData\DomainResult;
 use InternetData\ErrorKind;
@@ -203,25 +202,27 @@ final class LookupTest extends TestCase
     {
         $this->skipWithoutTheKey();
         $facts = [];
-        // The key's organization usually has its day's full lookups spent, so the lookup either answers
-        // with `cap_reached` false or raises `quota_exceeded` whose result has it true: the relation
-        // holds either way, and the answer read is the one the call gave or the error carried.
-        $capped = false;
+        $client = Staging::client(static function (array $fact) use (&$facts): void {
+            $facts[] = $fact;
+        });
+        // Past the key's quota a lookup is a 429 with no answer, raised as `quota_exceeded`
+        // and never retried: the key still reached the wire, and there is no answer to compare.
         try {
-            $keyed = Staging::client(static function (array $fact) use (&$facts): void {
-                $facts[] = $fact;
-            })->lookup(Staging::PROBE);
-        } catch (CapReachedException $e) {
-            $capped = true;
-            $keyed = $e->result;
-            self::assertSame(ErrorKind::QuotaExceeded, $e->kind);
-            self::assertFalse($e->isRetryable());
+            $keyed = $client->lookup(Staging::PROBE);
+        } catch (InternetDataException $e) {
+            if ($e->kind !== ErrorKind::QuotaExceeded) {
+                throw $e;
+            }
+            self::assertSame(429, $e->status);
+            self::assertCount(1, $facts, 'a spent quota is never retried');
+            self::assertTrue($facts[0]['carriedKey'], "the key never reached {$facts[0]['path']}");
+            return;
         }
         self::assertNotEmpty($facts, 'no request reached the staging API');
         foreach ($facts as $fact) {
             self::assertTrue($fact['carriedKey'], "the key never reached {$fact['path']}");
         }
-        self::assertSame($capped, $keyed->capReached, 'cap_reached says whether the lookup raised');
+        self::assertFalse($keyed->capReached, 'an answer that did not raise is not capped');
         self::assertArrayNotHasKey('trial_expired', $keyed->raw);
 
         $keyless = Staging::keyless(Staging::BASE_URL)->lookup(Staging::PROBE);

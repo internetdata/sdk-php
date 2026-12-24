@@ -22,7 +22,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class OauthTest extends TestCase
 {
-    // Already public in the CLI's source, and the only client staging accepts.
+    // A client the server registers, already public in the CLI's source.
     private const CLIENT_ID = 'internetdata-cli';
 
     // The console's device page. One derived from the issuer, the apex, would be
