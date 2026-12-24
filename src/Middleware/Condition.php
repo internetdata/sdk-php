@@ -13,9 +13,12 @@ use InternetData\Result;
  * uses, so what you write here reads like what you get back:
  *
  *     ['location' => ['country' => ['CU', 'IR', 'KP']]]
- *     ['asn' => ['type' => 'hosting']]
- *     ['isResproxy' => true, 'resproxy' => ['hits' => ['gte' => 5]]]
+ *     [['isVpn' => true], ['isTor' => true]]
+ *     ['isDcproxy' => true, 'dcproxy' => ['hits' => ['gte' => 5]]]
  *     ['isVpn' => true, 'vpn' => ['provider' => 'nordvpn']]
+ *
+ * A rule on residential proxies or hosting also refuses people on iCloud Private Relay, Apple's
+ * service for iPhone and Mac users, whose addresses are often seen as both.
  *
  * A value may be a scalar (equality, strings without regard to case), a LIST meaning
  * any-of, a map of `gte`/`gt`/`lte`/`lt` bounding a number, or a nested condition. On a
