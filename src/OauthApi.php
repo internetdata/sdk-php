@@ -94,11 +94,19 @@ final class OauthApi
         // So the wait goes to time_nanosleep in parts no part of which overflows.
         $this->sleep = static function (float $seconds): void {
             for (; $seconds > self::LONGEST_SLEEP; $seconds -= self::LONGEST_SLEEP) {
-                time_nanosleep(self::LONGEST_SLEEP, 0);
+                self::sleepThrough(self::LONGEST_SLEEP, 0);
             }
             $whole = (int) $seconds;
-            time_nanosleep($whole, (int) (($seconds - $whole) * 1e9));
+            self::sleepThrough($whole, (int) (($seconds - $whole) * 1e9));
         };
+    }
+
+    /** A signal ends time_nanosleep early and hands back the time left, which is slept too. */
+    private static function sleepThrough(int $seconds, int $nanoseconds): void
+    {
+        while (is_array($left = time_nanosleep($seconds, $nanoseconds))) {
+            ['seconds' => $seconds, 'nanoseconds' => $nanoseconds] = $left;
+        }
     }
 
     /**

@@ -281,6 +281,42 @@ final class OauthTest extends TestCase
         self::assertOutcome($outcome, ['type' => 'expiredToken', 'status' => null], 'expires_in 10');
     }
 
+    // No corpus case: a caller's own signal handler ends PHP's sleep early, and the rest of
+    // the wait is still owed, so a code with time left is not called expired.
+    public function testASignalDoesNotCutAPollsWaitShort(): void
+    {
+        if (!function_exists('pcntl_alarm')) {
+            self::markTestSkipped('needs the pcntl extension to raise a signal');
+        }
+        $stub = new OauthStub([['status' => 400, 'body' => ['error' => 'authorization_pending']]]);
+        $oauth = self::client($stub)->oauth;
+        $device = self::device([
+            'device_code' => 'mo_dc_poll', 'user_code' => 'BCDF-GHJK',
+            'verification_uri' => 'https://app.internetdata.io/device', 'expires_in' => 2, 'interval' => 2,
+        ]);
+        $signalled = false;
+        $async = pcntl_async_signals(true);
+        pcntl_signal(SIGALRM, static function () use (&$signalled): void {
+            $signalled = true;
+        });
+
+        try {
+            pcntl_alarm(1);
+            $start = hrtime(true);
+            $outcome = self::settle(static fn (): mixed => $oauth->pollDeviceToken('internetdata-cli', $device));
+            $waited = (hrtime(true) - $start) / 1e9;
+        } finally {
+            pcntl_alarm(0);
+            pcntl_signal(SIGALRM, SIG_DFL);
+            pcntl_async_signals($async);
+        }
+
+        self::assertTrue($signalled, 'no signal arrived during the wait');
+        self::assertGreaterThan(1.9, $waited, 'the code was called expired with time left');
+        self::assertCount(0, $stub->requests);
+        self::assertOutcome($outcome, ['type' => 'expiredToken', 'status' => null], 'expires_in 2');
+    }
+
     public function testAFailedAnswerIsAnOauthRefusalOnlyWhenItIsOne(): void
     {
         foreach (self::$corpus['errors']['cases'] as $case) {
