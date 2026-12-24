@@ -22,6 +22,7 @@ final class Options
          * different plans and entitled to different fields.
          */
         public readonly ?Client $client = null,
+        /** With none, or a blank one, and no `client`, the middleware warns when it is built. */
         public readonly ?string $apiKey = null,
         public readonly ?string $baseUrl = null,
         /**
@@ -53,7 +54,8 @@ final class Options
          * Where warnings go. Defaults to error_log. Each warning goes once an hour across requests
          * where the client has a PSR-16 store (`cacheStore`), and once per `Core` otherwise, which is
          * once per request under PHP-FPM. The one about a client address that is not public counts
-         * as one warning whatever the address, and names the first.
+         * as one warning whatever the address, and names the first. A lookup that fails on `network`,
+         * `server_error` or `rate_limited` is a warning at most once a minute.
          *
          * @var null|callable(string): void
          */
@@ -84,10 +86,11 @@ final class Options
         public readonly bool $allowBots = false,
         /**
          * @var null|callable(string): void Where the error goes when a lookup is
-         * `quota_exceeded`, a `429` with no answer or an answer carrying `capReached` (none does
-         * today): the organization's quota is used up, so the request is let through with nothing
-         * attached (or refused, under `failClosed`). Called at most once a minute, or once a minute across
-         * every instance sharing the client's PSR-16 store. Defaults to error_log.
+         * `quota_exceeded` (a `429` with no answer, or an answer carrying `capReached`, none does
+         * today), since the organization's quota is used up, or `unauthorized` or `forbidden`, since
+         * the API refused the key. The request is let through with nothing attached (or refused, under
+         * `failClosed`). Each of the two is logged at most once a minute, or once a minute across every
+         * instance sharing the client's PSR-16 store. Defaults to error_log.
          */
         public readonly mixed $onError = null,
     ) {

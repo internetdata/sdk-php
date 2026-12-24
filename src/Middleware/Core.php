@@ -31,10 +31,14 @@ final class Core
     private const AGENTS_KEY = 'internetdata.agents.';
     private const AGENTS_MAX_ADDRESSES = 10_000;
     private const AGENTS_MAX_BYTES = 4_000_000;
-    /** How often a spent quota is logged, in seconds. */
-    private const QUOTA_LOG_SECONDS = 60;
-    /** The key of the last spent quota's log in the client's PSR-16 store. */
+    /** The most bytes of an agent the API reads, and so the most that is sent. */
+    private const AGENT_BYTES = 1024;
+    /** How often each line about a failed lookup is logged, in seconds. */
+    private const LOG_SECONDS = 60;
+    /** The keys of the last line of each kind in the client's PSR-16 store: each is a clock of its own. */
     private const QUOTA_KEY = 'internetdata.quota';
+    private const REFUSED_KEY = 'internetdata.refused_key';
+    private const FAILED_KEY = 'internetdata.failed';
     /** How long a warning is held in the client's PSR-16 store, once said: an hour. */
     private const WARN_TTL_SECONDS = 3600;
     /** The key prefix of a warning in the client's PSR-16 store: 40 hex of its kind's digest follow, inside 64 characters. */
@@ -65,8 +69,8 @@ final class Core
      */
     private array $agents = [];
     private int $agentBytes = 0;
-    /** When a spent quota was last logged, as `microtime(true)` reads, or null. */
-    private ?float $quotaLoggedAt = null;
+    /** @var array<string, float> When each line was last logged, as `microtime(true)` reads, by its key. */
+    private array $loggedAt = [];
 
     /** @param callable(mixed): ?string $defaultIpSelector */
     public function __construct(
@@ -82,6 +86,15 @@ final class Core
             timeout: $options->timeout,
             cacheStore: $options->cacheStore,
         ));
+        // An unset environment variable reads as no key, and the middleware still works, on the
+        // small quota this server's address has. Said once, and under PHP-FPM once an hour.
+        if ($options->client === null && trim($options->apiKey ?? '') === '') {
+            $this->warn(
+                'no API key is set, so addresses are looked up on the small quota this server\'s own '
+                . 'address has, with the basic fields alone. Pass apiKey, or a client of your own: '
+                . 'https://app.internetdata.io'
+            );
+        }
     }
 
     /** Whether a condition was configured at all. */
@@ -94,9 +107,11 @@ final class Core
      * Classify one request. Answers null when `skip` claimed it.
      *
      * A failed LOOKUP is not thrown: it lands on `Lookup::$error` and the request is
-     * let through. A key past its quota is one too (`quota_exceeded`: a `429` with no answer, or an
-     * answer carrying `capReached`, none does today, as the error's `result`): nothing is attached,
-     * `failClosed` refuses the request, and it is logged as an error once a minute. What CAN throw
+     * let through, or refused under `failClosed`, with nothing attached. A key past its quota
+     * (`quota_exceeded`: a `429` with no answer, or an answer carrying `capReached`, none does today,
+     * as the error's `result`) and a key the API refuses (`unauthorized`, `forbidden`) are each logged
+     * as an error through `onError`, and a failure that passes by itself (`network`, `server_error`,
+     * `rate_limited`) as a warning through `onWarn`, each at most once a minute. What CAN throw
      * is a misconfiguration - a condition naming a member the plan does not serve, with
      * `onMissingField` set to throw.
      *
@@ -141,9 +156,7 @@ final class Core
         try {
             $result = $this->client->lookup($ip, $agent === '' ? [] : ['userAgent' => $agent]);
         } catch (InternetDataException $error) {
-            if ($error->kind === ErrorKind::QuotaExceeded) {
-                $this->reportQuotaExceeded($error);
-            }
+            $this->reportFailure($error);
             return new Lookup(blocked: $this->options->failClosed, ip: $ip, error: $error);
         }
         // A bogon is answered locally, so it judges no agent and is no plan gap.
@@ -298,39 +311,76 @@ final class Core
     }
 
     /**
-     * Logs a spent quota, a `429` with no answer or an answer carrying `capReached`, as an error
-     * naming `quota_exceeded`, at most once a minute: a site that fails open on it hears of it
-     * nowhere else. Where the client has a PSR-16 store the minute is shared by every instance of
-     * this core, since under PHP-FPM one lives for a request.
+     * Says why a lookup failed, where someone should hear of it: a site that fails open hears of it
+     * nowhere else. A spent quota and a refused key are errors, a failure that passes by itself is a
+     * warning, each at most once a minute. Where the client has a PSR-16 store the minute is shared
+     * by every instance of this core, since under PHP-FPM one lives for a request. A `bad_request`
+     * is said nowhere, since a visitor can cause one.
      */
-    private function reportQuotaExceeded(InternetDataException $error): void
+    private function reportFailure(InternetDataException $error): void
     {
-        $now = microtime(true);
-        if ($this->quotaLoggedAt !== null && $now - $this->quotaLoggedAt < self::QUOTA_LOG_SECONDS) {
+        $refused = $this->options->failClosed;
+        $outcome = $refused ? 'refused' : 'let through';
+        $kind = $error->kind->value;
+        match ($error->kind) {
+            ErrorKind::QuotaExceeded => $this->logError(self::QUOTA_KEY, sprintf(
+                'a lookup failed with quota_exceeded, and the request is %s: %s',
+                $refused ? 'refused (failClosed)' : 'let through with nothing attached',
+                $error->getMessage(),
+            )),
+            ErrorKind::Unauthorized, ErrorKind::Forbidden => $this->logError(
+                self::REFUSED_KEY,
+                "a lookup raised {$kind}: the API refused this API key, so requests are not being "
+                . "checked. This one was {$outcome}, with nothing attached. Set a key that works "
+                . '(logged at most once a minute).',
+            ),
+            ErrorKind::Network, ErrorKind::ServerError, ErrorKind::RateLimited => $this->logWarning(
+                self::FAILED_KEY,
+                "a lookup raised {$kind}, so this request was {$outcome} without being checked "
+                . '(logged at most once a minute).',
+            ),
+            default => null,
+        };
+    }
+
+    private function logError(string $key, string $message): void
+    {
+        if (!$this->due($key)) {
             return;
         }
-        $this->quotaLoggedAt = $now;
-        $store = $this->client->cacheStore();
-        if ($store !== null) {
-            try {
-                if ($store->has(self::QUOTA_KEY)) {
-                    return;
-                }
-                $store->set(self::QUOTA_KEY, true, self::QUOTA_LOG_SECONDS);
-            } catch (\Throwable) {
-                // A store that fails is no reason to fail the request: this instance's minute stands in.
-            }
-        }
-        $message = sprintf(
-            'a lookup failed with quota_exceeded, and the request is %s: %s',
-            $this->options->failClosed ? 'refused (failClosed)' : 'let through with nothing attached',
-            $error->getMessage(),
-        );
         if ($this->options->onError !== null) {
             ($this->options->onError)($message);
             return;
         }
         error_log("[internetdata] error: {$message}");
+    }
+
+    // Past `warn`'s once: a failure is not a misconfiguration, and it comes back.
+    private function logWarning(string $key, string $message): void
+    {
+        if ($this->due($key)) {
+            $this->say($message);
+        }
+    }
+
+    private function say(string $message): void
+    {
+        if ($this->options->onWarn !== null) {
+            ($this->options->onWarn)($message);
+            return;
+        }
+        error_log("[internetdata] {$message}");
+    }
+
+    /** Whether the line kept under `$key` is due: a minute has passed since the last. */
+    private function due(string $key): bool
+    {
+        $now = microtime(true);
+        if (isset($this->loggedAt[$key]) && $now - $this->loggedAt[$key] < self::LOG_SECONDS) {
+            return false;
+        }
+        $this->loggedAt[$key] = $now;
+        return $this->claimSlot($key, self::LOG_SECONDS) !== false;
     }
 
     // A served answer without `user_agent` judged nothing, so allowBots can let no
@@ -395,11 +445,7 @@ final class Core
         if ($this->claimSlot(self::WARN_KEY . substr(hash('sha256', $kind), 0, 40), self::WARN_TTL_SECONDS) === false) {
             return;
         }
-        if ($this->options->onWarn !== null) {
-            ($this->options->onWarn)($message);
-            return;
-        }
-        error_log("[internetdata] {$message}");
+        $this->say($message);
     }
 
     /**
