@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 3.7.1 - 2026-12-24
+
+### Fixes
+
+- End the device poll when a wait runs to its deadline, whatever the clock reads ([`38af357`](https://github.com/internetdata/sdk-php/commit/38af3573dc736b98bc67439880b2572fd1672ac1))
+
 ## 3.7.0 - 2026-12-24
 
 ### Features
