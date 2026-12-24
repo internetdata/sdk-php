@@ -2,6 +2,17 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 3.8.0 - 2026-12-24
+
+### Features
+
+- Middleware: say when a crawler's agent was kept off the lookup ([`0e49e50`](https://github.com/internetdata/sdk-php/commit/0e49e506acc04faf162899a5b450484b44c4e62f))
+
+### Fixes
+
+- End a download on Guzzle 8 when storage never answers, at the timeout ([`327a415`](https://github.com/internetdata/sdk-php/commit/327a415eda0968a6732d94df4290eac74514df7b))
+- Count a signal handler's time inside the device poll's wait ([`e7706de`](https://github.com/internetdata/sdk-php/commit/e7706dec27e0caa062071a2e18b9d05241504dfa))
+
 ## 3.7.1 - 2026-12-24
 
 ### Fixes
