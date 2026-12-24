@@ -7,11 +7,13 @@ referenced one (`standing`, a format) because it is a native enum, which cannot 
 value. Each fails the whole call. This drops both checks for each inline enum and types the
 referenced members as strings, in the response models alone: `Model/DatabaseFormat` stays an
 enum, and the request side refuses a format outside it before the network. It fails the
-generation when a model changed shape.
+generation when a model changed shape, or when one still holds a closed enum after that, such as
+one a re-pin added that neither table below names.
 
     python3 scripts/open_enums.py src/Internal/Model
 """
 
+import pathlib
 import re
 import sys
 
@@ -64,4 +66,13 @@ for name, want in OPEN.items():
             sys.exit(f"{path}: {n} {what} checks found, want {want}: the model changed shape")
     open(path, "w").write(text)
     opened += want
+# No model here is one a request is built from, so none may still refuse a value.
+models = {path.stem: path.read_text() for path in sorted(pathlib.Path(model).glob("*.php"))}
+natives = [name for name, text in models.items() if re.search(r"^enum \w+", text, re.M)]
+for name, text in models.items():
+    if name in natives:
+        continue
+    typed = [e for e in natives if re.search(rf"\\Model\\{e}(?![A-Za-z0-9_])", text)]
+    if typed or "AllowableValues();\n        if (" in text:
+        sys.exit(f"{model}/{name}.php holds a closed enum: add it to TYPED or OPEN")
 print(f"  {opened} response enum(s) opened")
