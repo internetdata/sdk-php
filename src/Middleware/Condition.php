@@ -199,9 +199,14 @@ final class Condition
                 }
                 continue;
             }
-            if (is_array($want) && !array_is_list($want) && !self::isBound($want) && self::populated($got)) {
-                /** @var array<string, mixed> $want */
-                self::collectMissing($want, $got, "{$path}.", $missing);
+            if (is_array($want) && !array_is_list($want) && !self::isBound($want)) {
+                // A nested condition over a number, a string or a flag, such as a misspelled
+                // `gtee` for `gte`, can never match, so each of its members is reported.
+                $inside = is_scalar($got) ? new \stdClass() : (self::populated($got) ? $got : null);
+                if ($inside !== null) {
+                    /** @var array<string, mixed> $want */
+                    self::collectMissing($want, $inside, "{$path}.", $missing);
+                }
             }
         }
     }
