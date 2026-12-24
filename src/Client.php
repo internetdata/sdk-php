@@ -76,10 +76,9 @@ final class Client
             ->setHost(rtrim($options->baseUrl, '/'))
             ->setIgnoreOperationHosts(true)
             ->setUserAgent(self::userAgent());
-        // Set only when there is one: `Authorization: Bearer ` with nothing
-        // after it reads as a wrong key rather than as no key, and a key of
-        // blanks alone sent just that until it was trimmed (2.5.1, measured
-        // 2026-10-10).
+        // Set only when there is one: `Authorization: Bearer ` with nothing after
+        // it is a credential nobody gave, though the API reads it as none, so a key
+        // of blanks alone is trimmed away.
         $apiKey = trim($options->apiKey ?? '');
         if ($apiKey !== '') {
             $config->setAccessToken($apiKey);

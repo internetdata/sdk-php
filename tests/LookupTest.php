@@ -1070,7 +1070,7 @@ final class LookupTest extends TestCase
         (new Client(new Options(httpClient: $stub->client)))->lookup('9.9.9.1');
 
         self::assertSame('Bearer secret', $stub->requests[0]->getHeaderLine('Authorization'));
-        // A key must be absent rather than empty: `Authorization: Bearer ` is a 401.
+        // A key must be absent rather than empty: nobody gave an empty one, though the API reads it as none.
         self::assertFalse($stub->requests[1]->hasHeader('Authorization'));
         self::assertStringStartsWith('internetdata-php/', $stub->requests[0]->getHeaderLine('User-Agent'));
         self::assertSame('', $stub->requests[0]->getUri()->getQuery(), 'the key never rides in the query');
