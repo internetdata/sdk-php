@@ -55,7 +55,8 @@ final class Options
          * where the client has a PSR-16 store (`cacheStore`), and once per `Core` otherwise, which is
          * once per request under PHP-FPM. The one about a client address that is not public counts
          * as one warning whatever the address, and names the first. A lookup that fails on `network`,
-         * `server_error` or `rate_limited` is a warning at most once a minute.
+         * `server_error` or `rate_limited` is a warning at most once a minute, held in that store too:
+         * with none, once per `Core`, which under PHP-FPM is every request that fails.
          *
          * @var null|callable(string): void
          */
@@ -89,8 +90,9 @@ final class Options
          * `quota_exceeded` (a `429` with no answer, or an answer carrying `capReached`, none does
          * today), since the organization's quota is used up, or `unauthorized` or `forbidden`, since
          * the API refused the key. The request is let through with nothing attached (or refused, under
-         * `failClosed`). Each of the two is logged at most once a minute, or once a minute across every
-         * instance sharing the client's PSR-16 store. Defaults to error_log.
+         * `failClosed`). Each of the two is logged at most once a minute across every instance sharing
+         * the client's PSR-16 store, and with none once a minute per `Core`, which under PHP-FPM is
+         * every request that fails. Defaults to error_log.
          */
         public readonly mixed $onError = null,
     ) {
