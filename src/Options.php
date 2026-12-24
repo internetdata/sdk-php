@@ -29,9 +29,14 @@ final class Options
         /**
          * Seconds one API call may take before it is abandoned, per attempt.
          *
-         * **A database transfer is deliberately exempt**, keeping only the
-         * connect bound: this is the right limit for a lookup and the wrong one
-         * for a body that reaches gigabytes.
+         * **It never bounds a database transfer as a whole**: this is the right
+         * limit for a lookup and the wrong one for a body that reaches
+         * gigabytes. Waiting for storage to start answering is bounded by it on
+         * Guzzle 8, unless you pass an `httpClient` of your own or replaced
+         * Guzzle's default handler. On Guzzle 7 it is not, and PHP's
+         * `default_socket_timeout` (60 seconds by default) ends the wait for
+         * storage that never answers. With `allow_url_fopen` off, it bounds only
+         * the connect.
          */
         public readonly float $timeout = 30.0,
         /**

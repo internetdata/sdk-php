@@ -55,6 +55,24 @@ if ($path !== '/blob') {
     exit;
 }
 
+// Storage that accepts the connection and then says nothing, or that answers with its headers
+// and one byte and only sends the rest a while later.
+$silent = getenv('ORIGIN_SILENT_SECONDS');
+if ($silent !== false) {
+    sleep((int) $silent);
+    exit;
+}
+$late = getenv('ORIGIN_LATE_BODY_MS');
+if ($late !== false) {
+    header('Content-Type: application/octet-stream');
+    header('Content-Length: 3');
+    echo 'a';
+    flush();
+    usleep((int) $late * 1000);
+    echo 'aa';
+    exit;
+}
+
 // Fails the first N attempts at the blob before serving it, so a test can watch
 // what a retry does once the headers are in hand.
 $failFirst = (int) (getenv('ORIGIN_FAIL_FIRST') ?: '0');

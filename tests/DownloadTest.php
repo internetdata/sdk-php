@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace InternetData\Tests;
 
+use GuzzleHttp\ClientInterface;
+use GuzzleHttp\Handler\CurlHandler;
+use GuzzleHttp\Utils;
 use InternetData\Client;
 use InternetData\ErrorKind;
 use InternetData\InternetDataException;
@@ -294,6 +297,51 @@ final class DownloadTest extends TestCase
         self::assertSame(self::SMALL, $written);
         self::assertSame('aaa', (string) file_get_contents($path));
         self::assertCount(2, $this->origin->requestsTo('/blob'), 'the 503 was not retried');
+    }
+
+    // Guzzle 7 has no way to bound the wait for the answer alone: its limit would cover the gaps in
+    // the body too.
+    public function testSilentStorageEndsADownloadAtTheClientsTimeout(): void
+    {
+        if (ClientInterface::MAJOR_VERSION < 8) {
+            self::markTestSkipped('needs Guzzle 8');
+        }
+        $this->origin = new Origin(['silentSeconds' => 8]);
+        $client = new Client(new Options(baseUrl: $this->origin->baseUrl, retries: 0, timeout: 0.5));
+        $started = microtime(true);
+        try {
+            $client->database->downloadBytes('bogon_ip_v1', 'csvgz');
+            self::fail('a download from storage that says nothing returned');
+        } catch (InternetDataException $e) {
+            self::assertSame(ErrorKind::Network, $e->kind);
+        }
+        self::assertLessThan(4.0, microtime(true) - $started, 'waited past the client\'s timeout');
+        self::assertCount(1, $this->origin->requestsTo('/blob'));
+    }
+
+    public function testABodyAlreadyArrivingOutlastsTheClientsTimeout(): void
+    {
+        $this->origin = new Origin(['lateBodyMs' => 1500]);
+        $client = new Client(new Options(baseUrl: $this->origin->baseUrl, retries: 0, timeout: 0.5));
+
+        self::assertSame('aaa', $client->database->downloadBytes('bogon_ip_v1', 'csvgz'));
+    }
+
+    // An app's own default handler may count `timeout` against the whole transfer, so it gets none.
+    public function testAReplacedDefaultHandlerIsGivenNoLimitOnTheTransfer(): void
+    {
+        if (!method_exists(Utils::class, 'setDefaultHandlerFactory')) {
+            self::markTestSkipped('this Guzzle has no default handler to replace');
+        }
+        Utils::setDefaultHandlerFactory(static fn (): callable => new CurlHandler());
+        try {
+            $this->origin = new Origin(['lateBodyMs' => 1500]);
+            $client = new Client(new Options(baseUrl: $this->origin->baseUrl, retries: 0, timeout: 0.5));
+
+            self::assertSame('aaa', $client->database->downloadBytes('bogon_ip_v1', 'csvgz'));
+        } finally {
+            Utils::setDefaultHandlerFactory(null);
+        }
     }
 
     /** @param array{blobBytes?: int, storageStatus?: int, dieAfterBytes?: int, failFirst?: int} $options */

@@ -55,6 +55,8 @@ final class Transport
         private readonly ClientInterface $http,
         private readonly int $defaultRetries,
         private readonly float $timeout,
+        /** Whether `$http` is the client this SDK built, on Guzzle's own default handler. */
+        private readonly bool $ownHttp = false,
     ) {
     }
 
@@ -116,9 +118,8 @@ final class Transport
      * A GET whose body is read lazily, for the object storage link the download
      * endpoint hands out.
      *
-     * The whole-request timeout is dropped and only the connect phase keeps it:
-     * 30s is a sane bound on a metadata call and the wrong one on a body that
-     * reaches gigabytes.
+     * The whole-request timeout never bounds the transfer: 30s is a sane bound on
+     * a metadata call and the wrong one on a body that reaches gigabytes.
      *
      * Only the headers are awaited, so a retry here cannot duplicate bytes a
      * caller's destination already holds. Redirects are followed, unlike every
@@ -129,6 +130,12 @@ final class Transport
      */
     public function sendStreaming(RequestInterface $request, string $errorMessage): ResponseInterface
     {
+        // On Guzzle 8 a streamed request goes through the stream handler wherever allow_url_fopen
+        // is on. That handler ignores connect_timeout, and its `timeout` bounds the wait for the
+        // response's headers and never the body. Elsewhere `timeout` would bound the whole
+        // transfer, or on Guzzle 7 each gap in it.
+        $headersBounded = $this->ownHttp && ClientInterface::MAJOR_VERSION >= 8
+            && (bool) ini_get('allow_url_fopen');
         return $this->attempt(
             $request,
             $this->defaultRetries,
@@ -137,7 +144,7 @@ final class Transport
             [
                 RequestOptions::STREAM => true,
                 RequestOptions::ALLOW_REDIRECTS => true,
-                RequestOptions::TIMEOUT => 0,
+                RequestOptions::TIMEOUT => $headersBounded ? $this->timeout : 0,
                 RequestOptions::CONNECT_TIMEOUT => $this->timeout,
             ],
             static fn (ResponseInterface $r): InternetDataException

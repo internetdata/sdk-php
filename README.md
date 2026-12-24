@@ -237,7 +237,7 @@ $client = new Client(new Options(apiKey: $key, timeout: 10, retries: 4));
 $result = $client->lookup('146.70.116.130', ['timeout' => 2.5, 'retries' => 0]);
 ```
 
-The timeout is in seconds and applies to each attempt, so a retried call can take longer in total. An attempt that runs out of time fails as a retryable `network` error. A database download isn't bound by it, since a large file takes as long as it takes.
+The timeout is in seconds and applies to each attempt, so a retried call can take longer in total. An attempt that runs out of time fails as a retryable `network` error. A database transfer as a whole isn't bound by it, since a large file takes as long as it takes. On Guzzle 8 it does limit the wait for storage to start answering, unless you pass an `httpClient` of your own or replace Guzzle's default handler.
 
 ### Database downloads
 

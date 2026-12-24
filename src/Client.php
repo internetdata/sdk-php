@@ -87,7 +87,12 @@ final class Client
         $http = $options->httpClient ?? new GuzzleClient();
         $this->lookupApi = new LookupApi($http, $config);
         $this->entitlementApi = new WireEntitlementApi($http, $config);
-        $this->transport = new Transport($http, $options->retries, $options->timeout);
+        $this->transport = new Transport(
+            $http,
+            $options->retries,
+            $options->timeout,
+            ownHttp: $options->httpClient === null && !self::guzzleHandlerReplaced(),
+        );
         $this->store = $options->cache ? $options->cacheStore : null;
         $this->cache = match (true) {
             !$options->cache => null,
@@ -101,6 +106,18 @@ final class Client
         $this->concurrency = $options->concurrency;
         $this->database = new DatabaseApi(new DatabaseV2Api($http, $config), $this->transport, self::userAgent());
         $this->oauth = new OauthApi($this->transport, self::oauthBase($options->baseUrl), self::userAgent());
+    }
+
+    // Guzzle 8 lets an app replace its default handler for the whole process, and a client built
+    // after that is on the app's. Nothing public says whether one did, so the property is read,
+    // and a Guzzle that has the setter without the property counts as replaced.
+    private static function guzzleHandlerReplaced(): bool
+    {
+        if (!method_exists(\GuzzleHttp\Utils::class, 'setDefaultHandlerFactory')) {
+            return false;
+        }
+        return !property_exists(\GuzzleHttp\Utils::class, 'defaultHandlerFactory')
+            || (new \ReflectionProperty(\GuzzleHttp\Utils::class, 'defaultHandlerFactory'))->getValue() !== null;
     }
 
     /**
