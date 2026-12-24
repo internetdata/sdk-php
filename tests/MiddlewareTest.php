@@ -1066,9 +1066,9 @@ final class MiddlewareTest extends TestCase
         }
     }
 
-    public function testASkipOrAnIpSelectorThatCannotBeCalledIsRefusedWhenBuilt(): void
+    public function testAnOptionTheCoreCallsThatCannotBeCalledIsRefusedWhenBuilt(): void
     {
-        foreach (['skip', 'ipSelector'] as $name) {
+        foreach (['skip', 'ipSelector', 'onWarn', 'onError'] as $name) {
             foreach (['App\\Missing::method', ['App\\Missing', 'method'], 'not a function'] as $given) {
                 try {
                     self::core(new MwOptions(...['client' => new Client(new Options()), $name => $given]));
