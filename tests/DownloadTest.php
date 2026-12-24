@@ -124,6 +124,18 @@ final class DownloadTest extends TestCase
         self::assertGreaterThan(0, $checks, 'no generated pattern check was found to guard');
     }
 
+    public function testTheApiAndObjectStorageRequestsBothNameTheSdk(): void
+    {
+        $client = $this->client(['blobBytes' => self::SMALL]);
+
+        $client->database->download('bogon_ip_v1', 'csvgz', $this->tmp . '/agent.csv.gz');
+
+        $api = $this->origin->requestsTo('/api/v2/database/download')[0];
+        $storage = $this->origin->requestsTo('/blob')[0];
+        self::assertMatchesRegularExpression('#^internetdata-php/[^v ]\S* php/#', $api['headers']['user-agent']);
+        self::assertSame($api['headers']['user-agent'], $storage['headers']['user-agent']);
+    }
+
     public function testABuildThatIsNotABuildsNameIsRefusedBeforeAnyRequest(): void
     {
         $stub = new Stub();

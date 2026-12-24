@@ -100,7 +100,7 @@ final class Client
             default => new Cache($options->cacheMaxSize, $options->cacheTtlSeconds),
         };
         $this->concurrency = $options->concurrency;
-        $this->database = new DatabaseApi(new DatabaseV2Api($http, $config), $this->transport);
+        $this->database = new DatabaseApi(new DatabaseV2Api($http, $config), $this->transport, self::userAgent());
         $this->oauth = new OauthApi($this->transport, self::oauthBase($options->baseUrl), self::userAgent());
     }
 
