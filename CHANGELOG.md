@@ -7,6 +7,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 ### Fixes
 
 - End the device poll when a wait runs to its deadline, whatever the clock reads ([`38af357`](https://github.com/internetdata/sdk-php/commit/38af3573dc736b98bc67439880b2572fd1672ac1))
+- A signal no longer cuts the device poll's wait short ([`bb661a1`](https://github.com/internetdata/sdk-php/commit/bb661a1053998ef51cad5ea224c0b5a8fccc8c9a))
 
 ## 3.7.0 - 2026-12-24
 
