@@ -420,7 +420,7 @@ class DatabaseV2Api
                 'Missing the required parameter $id when calling databaseChecksumV2'
             );
         }
-        if (!preg_match("/^[a-zA-Z0-9_]+$/", $id)) {
+        if (!preg_match("/^[a-zA-Z0-9_]+\\z/", $id)) {
             throw new InvalidArgumentException("invalid value for \"id\" when calling DatabaseV2Api.databaseChecksumV2, must conform to the pattern /^[a-zA-Z0-9_]+$/.");
         }
         // verify the required parameter 'format' is set
@@ -763,7 +763,7 @@ class DatabaseV2Api
                 'Missing the required parameter $id when calling databaseMetadataV2'
             );
         }
-        if (!preg_match("/^[a-zA-Z0-9_]+$/", $id)) {
+        if (!preg_match("/^[a-zA-Z0-9_]+\\z/", $id)) {
             throw new InvalidArgumentException("invalid value for \"id\" when calling DatabaseV2Api.databaseMetadataV2, must conform to the pattern /^[a-zA-Z0-9_]+$/.");
         }
 
@@ -1057,7 +1057,7 @@ class DatabaseV2Api
                 'Missing the required parameter $id when calling downloadDatabaseV2'
             );
         }
-        if (!preg_match("/^[a-zA-Z0-9_]+$/", $id)) {
+        if (!preg_match("/^[a-zA-Z0-9_]+\\z/", $id)) {
             throw new InvalidArgumentException("invalid value for \"id\" when calling DatabaseV2Api.downloadDatabaseV2, must conform to the pattern /^[a-zA-Z0-9_]+$/.");
         }
         // verify the required parameter 'format' is set
@@ -1066,7 +1066,7 @@ class DatabaseV2Api
                 'Missing the required parameter $format when calling downloadDatabaseV2'
             );
         }
-        if ($build !== null && !preg_match("/^[0-9]{8}\\.[a-z0-9]{6}$/", $build)) {
+        if ($build !== null && !preg_match("/^[0-9]{8}\\.[a-z0-9]{6}\\z/", $build)) {
             throw new InvalidArgumentException("invalid value for \"build\" when calling DatabaseV2Api.downloadDatabaseV2, must conform to the pattern /^[0-9]{8}\\.[a-z0-9]{6}$/.");
         }
 
