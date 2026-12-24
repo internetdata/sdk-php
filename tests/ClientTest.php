@@ -224,13 +224,17 @@ final class ClientTest extends TestCase
 
     public function testARedirectWithNoLocationIsAServerFaultRatherThanAnEmptyUrl(): void
     {
-        $stub = new Stub([Stub::DOWNLOAD => ['status' => 302]]);
+        foreach ([[], ['Location' => '']] as $headers) {
+            $stub = new Stub([Stub::DOWNLOAD => ['status' => 302, 'headers' => $headers]]);
 
-        try {
-            self::client($stub)->database->downloadUrl('bogon_ip_v1', 'mmdb');
-            self::fail('an empty link was handed out');
-        } catch (InternetDataException $e) {
-            self::assertSame(ErrorKind::ServerError, $e->kind);
+            try {
+                self::client($stub, retries: 2)->database->downloadUrl('bogon_ip_v1', 'mmdb');
+                self::fail('an empty link was handed out');
+            } catch (InternetDataException $e) {
+                self::assertSame(ErrorKind::ServerError, $e->kind);
+                self::assertSame(302, $e->status);
+            }
+            self::assertCount(3, $stub->calls, 'retried like an outage');
         }
     }
 
