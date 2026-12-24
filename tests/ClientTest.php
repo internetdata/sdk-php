@@ -591,7 +591,9 @@ final class ClientTest extends TestCase
             \InternetData\DatabaseMetadataColumn::class,
         ];
         yield 'Download' => [\InternetData\Internal\Model\Download::class, \InternetData\Download::class];
+        yield 'Checksums' => [\InternetData\Internal\Model\DbChecksums::class, \InternetData\Checksums::class];
         $lookups = [
+            'AsnHostedDomains' => 'AsnHostedDomains',
             'LookupResponse' => 'Result', 'AsnLookupResponse' => 'AsnResult', 'DomainLookupResponse' => 'DomainResult',
             'ClassDetail' => 'ClassDetail', 'ProxyDetail' => 'ProxyDetail', 'IspproxyDetail' => 'IspproxyDetail',
             'PlaceDetail' => 'PlaceDetail', 'PubproxyDetail' => 'PubproxyDetail',
