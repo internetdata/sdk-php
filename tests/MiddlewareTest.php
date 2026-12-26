@@ -1974,17 +1974,6 @@ final class MiddlewareTest extends TestCase
         self::assertTrue($lookup?->blocked);
         self::assertCount(1, $warnings, 'the private-address warning alone');
     }
-}
-
-/** The least a framework can offer, so the core is exercised without one. */
-final class Req
-{
-    /** @param array<string, string> $headers */
-    public function __construct(
-        public readonly array $headers = [],
-        public readonly string $ip = '146.70.116.130',
-    ) {
-    }
 
     public function testATermOnTheRawAnswerMatchesNoneOfItsValues(): void
     {
@@ -1996,5 +1985,16 @@ final class Req
         ));
 
         self::assertFalse($core->evaluate(new Req())?->blocked);
+    }
+}
+
+/** The least a framework can offer, so the core is exercised without one. */
+final class Req
+{
+    /** @param array<string, string> $headers */
+    public function __construct(
+        public readonly array $headers = [],
+        public readonly string $ip = '146.70.116.130',
+    ) {
     }
 }
