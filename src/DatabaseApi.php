@@ -232,18 +232,19 @@ final class DatabaseApi
     // credential to a host that has no business holding it.
     private function fetchFile(string $id, string $format, ?string $build): ResponseInterface
     {
-        return $this->transport->sendStreaming(
-            new Request(
-                'GET',
-                $this->downloadUrl($id, $format, $build),
-                $this->userAgent === null ? [] : ['User-Agent' => $this->userAgent],
-            ),
-            'object storage refused the download link',
-        );
+        $url = $this->downloadUrl($id, $format, $build);
+        try {
+            return $this->transport->sendStreaming(
+                new Request('GET', $url, $this->userAgent === null ? [] : ['User-Agent' => $this->userAgent]),
+                'object storage refused the download link',
+            );
+        } catch (Throwable $e) {
+            throw Errors::withoutLink($e);
+        }
     }
 
     /** @param resource $handle */
-    private static function drain(ResponseInterface $response, $handle): int
+    private static function drain(#[\SensitiveParameter] ResponseInterface $response, $handle): int
     {
         $body = $response->getBody();
         $written = 0;
@@ -270,16 +271,19 @@ final class DatabaseApi
     // Guzzle from 8.2.1 raises a short body itself, as a plain RuntimeException
     // from read(), where earlier releases end it as an EOF for
     // assertWholeTransfer to catch. Either way it is the same retryable failure.
-    private static function readChunk(ResponseInterface $response, StreamInterface $body, int $written): string
-    {
+    private static function readChunk(
+        #[\SensitiveParameter] ResponseInterface $response,
+        #[\SensitiveParameter] StreamInterface $body,
+        int $written,
+    ): string {
         try {
             return $body->read(self::CHUNK_BYTES);
-        } catch (RuntimeException $e) {
+        } catch (RuntimeException) {
+            // Without the cause: its trace holds the stream, and the stream the link.
             throw new InternetDataException(
                 ErrorKind::Network,
                 sprintf('the transfer ended after %d of %s bytes', $written, $response->getHeaderLine('Content-Length')),
                 $response->getStatusCode(),
-                previous: $e,
             );
         }
     }
@@ -287,7 +291,10 @@ final class DatabaseApi
     // A transfer that dies mid-body reaches PHP as a plain EOF, so a short read
     // is silent unless what arrived is checked against what was promised. Node's
     // fetch raises this for itself; here it has to be asserted.
-    private static function assertWholeTransfer(ResponseInterface $response, int $written): void
+    private static function assertWholeTransfer(
+        #[\SensitiveParameter] ResponseInterface $response,
+        int $written,
+    ): void
     {
         $declared = $response->getHeaderLine('Content-Length');
         if ($declared !== '' && (int) $declared !== $written) {
