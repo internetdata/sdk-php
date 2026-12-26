@@ -121,10 +121,20 @@ final class Errors
         );
     }
 
-    /** A base URL without the user and password in it, one with no `//` included. */
+    /** A base URL without the user and password in its authority, one with no `//` included. */
     public static function baseWithoutLogin(#[\SensitiveParameter] string $baseUrl): string
     {
         return (string) preg_replace('~^((?:[a-z][a-z0-9+.-]*:)?//)?[^/?#]*@~i', '$1', $baseUrl);
+    }
+
+    /**
+     * A base URL as a dump shows it. A password pasted unencoded may hold a `/`, `?` or `#`, which
+     * leaves its `@` behind the authority: then nothing of the URL is shown.
+     */
+    public static function shownBase(#[\SensitiveParameter] string $baseUrl): string
+    {
+        $shown = self::baseWithoutLogin($baseUrl);
+        return str_contains($shown, '@') ? '(hidden)' : $shown;
     }
 
     /** A message naming a URL, without the user and password in it. */

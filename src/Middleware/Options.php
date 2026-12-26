@@ -111,7 +111,7 @@ final class Options
     {
         return array_merge(get_object_vars($this), [
             'apiKey' => $this->apiKey === null ? null : '(hidden)',
-            'baseUrl' => $this->baseUrl === null ? null : Errors::baseWithoutLogin($this->baseUrl),
+            'baseUrl' => $this->baseUrl === null ? null : Errors::shownBase($this->baseUrl),
         ]);
     }
 }

@@ -462,8 +462,8 @@ final class OauthApi
      */
     private function exchange(#[\SensitiveParameter] array $form, array $options): TokenResponse
     {
-        $response = $this->send($this->form('/oauth/token', $form), 0, $options);
-        $m = self::members($response, self::TOKEN_RESPONSE);
+        // Read inside the call: a failure to read it would otherwise record the tokens in its trace.
+        $m = $this->fetch($this->form('/oauth/token', $form), self::TOKEN_RESPONSE, $options, 0);
         return new TokenResponse(
             accessToken: $m['access_token'],
             tokenType: $m['token_type'],
@@ -505,11 +505,15 @@ final class OauthApi
      * @param array{timeout?: float} $options
      * @return array<string, mixed>
      */
-    private function fetch(#[\SensitiveParameter] Request $request, array $members, array $options): array
-    {
+    private function fetch(
+        #[\SensitiveParameter] Request $request,
+        array $members,
+        array $options,
+        ?int $retries = null,
+    ): array {
         return $this->transport->await($this->transport->sendAsync(
             $request,
-            null,
+            $retries,
             CallOptions::timeout($options),
             self::refusal(...),
             static fn (ResponseInterface $response): array => self::members($response, $members),

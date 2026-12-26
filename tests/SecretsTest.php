@@ -66,6 +66,26 @@ final class SecretsTest extends TestCase
         self::assertHidden('options', self::dumps($options));
     }
 
+    public function testADumpOfOptionsShowsNoPasswordPastedUnencoded(): void
+    {
+        foreach (['/', '?', '#'] as $character) {
+            $baseUrl = "https://user:pa{$character}l0gin-secret@gateway.example.test";
+            self::assertHidden($character, self::dumps(new Options(baseUrl: $baseUrl))
+                + self::dumps(new MwOptions(baseUrl: $baseUrl)));
+        }
+    }
+
+    public function testATokenAnswerThatCannotBeReadLeavesNoTokenInItsError(): void
+    {
+        $stub = new Stub(['/oauth/token' => ['status' => 200, 'body' => '{"access_token":"t0ken-secret",']]);
+        $client = new Client(new Options(httpClient: $stub->client));
+        $e = self::failure(static fn () => $client->oauth->exchangeRefreshToken('cid', 'mo_rt_x'));
+
+        self::assertSame(ErrorKind::ServerError, $e->kind);
+        self::assertHidden('exchange', self::dumps($e) + ['(string)' => (string) $e]);
+        self::assertCount(1, $stub->calls, 'never retried');
+    }
+
     public function testALoginInTheBaseUrlIsStillSentAndNeverPutInTheAuthorizationUrl(): void
     {
         $stub = new Stub(['/9.9.9.9' => Stub::ok(Stub::answer('9.9.9.9'))]);
