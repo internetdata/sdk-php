@@ -43,6 +43,9 @@ final class Client
 {
     public const DEFAULT_BASE_URL = 'https://api.internetdata.io';
 
+    /** Without the text, which a visitor may have written into a forwarded header. */
+    private const NOT_AN_ADDRESS = 'not an IP address: look up an AS with lookupAsn, and a domain with lookupDomain';
+
     /** The most addresses POST /batch takes in one call; a larger batch is sent in chunks of this size. */
     private const BATCH_MAX = 1000;
 
@@ -345,6 +348,11 @@ final class Client
                 $answers[$key] = Bogon::result($wire);
                 continue;
             }
+            // Text that is not UTF-8 cannot go in a JSON body, and lost every address of the batch.
+            if (preg_match('//u', $wire) !== 1) {
+                $answers[$key] = new InternetDataException(ErrorKind::BadRequest, self::NOT_AN_ADDRESS);
+                continue;
+            }
             $routable[(string) $key] = [$wire, $agent];
         }
         // One read for the whole batch, which a store across the network needs.
@@ -418,7 +426,8 @@ final class Client
         $body = ['ips' => $ips];
         foreach ($chunk as [$ip, $agent]) {
             if ($agent !== '') {
-                $body['user_agents'][$ip] = $agent;
+                // A visitor's agent may not be UTF-8: its bad bytes are replaced rather than losing the batch.
+                $body['user_agents'][$ip] = json_decode((string) json_encode($agent, JSON_INVALID_UTF8_SUBSTITUTE));
             }
         }
         $request = $this->lookupApi->lookupBatchRequest(new BatchLookupRequest($body));
@@ -459,12 +468,7 @@ final class Client
         // call cannot read: a domain cost three retried server_errors. A zone is
         // no part of the address, so it is left out of the check.
         if (filter_var(Bogon::unzoned($ip), FILTER_VALIDATE_IP) === false) {
-            // Without the text, which a visitor may have written into a forwarded header.
-            return Create::rejectionFor(new InternetDataException(
-                ErrorKind::BadRequest,
-                'not an IP address: look up an AS with lookupAsn, and a domain with lookupDomain',
-                null,
-            ));
+            return Create::rejectionFor(new InternetDataException(ErrorKind::BadRequest, self::NOT_AN_ADDRESS));
         }
         if (Bogon::isBogon($ip)) {
             return Create::promiseFor(Bogon::result($ip));
