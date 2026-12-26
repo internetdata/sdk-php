@@ -25,9 +25,9 @@ final class PlaceDetail
         public readonly ?string $name = null,
         /** The brand or chain the place belongs to, empty where none is known. */
         public readonly ?string $brand = null,
-        /** The place's own latitude, `null` where it is not known or the plan does not include it. */
+        /** The place's latitude, as exact as `coordPrecision` says; `null` for a place that moves. */
         public readonly ?float $latitude = null,
-        /** The place's own longitude, `null` where it is not known or the plan does not include it. */
+        /** The place's longitude, as exact as `coordPrecision` says; `null` for a place that moves. */
         public readonly ?float $longitude = null,
         /** The place's city, or the range's where the place's is not known; empty for a place that moves. */
         public readonly ?string $city = null,
@@ -37,6 +37,13 @@ final class PlaceDetail
         public readonly ?string $iata = null,
         /** `high` or `medium`: how sure we are that the range serves the place, `medium` less sure than `high`. */
         public readonly ?string $confidence = null,
+        /**
+         * What `latitude` and `longitude` point at: `place`, the place itself; `address`, its street
+         * address; `postal_code` or `city`, the center of either. Empty for a place that moves.
+         */
+        public readonly ?string $coordPrecision = null,
+        /** The region (state or province) `city` is in, empty where it has none or the place moves. */
+        public readonly ?string $region = null,
     ) {
     }
 
@@ -45,7 +52,8 @@ final class PlaceDetail
     {
         return $this->category === null && $this->name === null && $this->brand === null
             && $this->latitude === null && $this->longitude === null && $this->city === null
-            && $this->country === null && $this->iata === null && $this->confidence === null;
+            && $this->country === null && $this->iata === null && $this->confidence === null
+            && $this->coordPrecision === null && $this->region === null;
     }
 
     /** @internal */
@@ -61,6 +69,8 @@ final class PlaceDetail
             country: $w->getCountry(),
             iata: $w->getIata(),
             confidence: $w->getConfidence(),
+            coordPrecision: $w->getCoordPrecision(),
+            region: $w->getRegion(),
         );
     }
 }
