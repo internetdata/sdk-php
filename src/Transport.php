@@ -12,8 +12,6 @@ use GuzzleHttp\RequestOptions;
 use JsonException;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
-use InternetData\Internal\Model\Asn as WireAsn;
-use InternetData\Internal\Model\LookupResponse;
 use InternetData\Internal\Model\ModelInterface;
 use InternetData\Internal\ObjectSerializer;
 use TypeError;
@@ -200,7 +198,7 @@ final class Transport
         if (!$model instanceof $class) {
             throw Errors::malformed(sprintf('expected %s', $class), $status);
         }
-        $unmet = self::unmet($model, $class, '') ?? self::nullPlanMember($decoded, $class);
+        $unmet = self::unmet($model, $class, '') ?? self::unstated($decoded, $class);
         if ($unmet !== null) {
             throw Errors::malformed(sprintf('the API answered %s', $unmet), $status);
         }
@@ -212,9 +210,8 @@ final class Transport
      * the member's path, or null when it is. The generated deserializer casts a
      * scalar with settype(), so a version served as "x" would become 0, an
      * `open` of "yes" true and a `size` of "760" [760]: every member is checked
-     * first, at every depth. A null or absent member is left to the typed
-     * getters, which refuse the ones the spec requires, but no list entry or
-     * map value the spec describes may be null: through 2.7.1 a format of null
+     * first, at every depth. A null or absent member is left to unmet() and
+     * unstated(), but no list entry or map value the spec describes may be null: through 2.7.1 a format of null
      * came back with a warning, and a sample row or a size of null as served.
      * A date must be one in the form its `$format` names, on a day that exists:
      * through 2.7.2 `updated: "x"` came back as the time of the call, and
@@ -314,15 +311,24 @@ final class Transport
     }
 
     /**
-     * A member `PlanMembers` names that the answer serves as null, as an unmet requirement, at
-     * any depth: the generated model reads a null member as absent, and the spec lets an answer
-     * leave the member out but never serve it as null.
+     * A member the answer serves as null where the spec allows no null, as an unmet requirement, at
+     * any depth; null when there is none. The generated deserializer reads a null member as absent,
+     * so a null `vpn` would be an answer with the member left out.
      */
-    private static function nullPlanMember(mixed $decoded, string $type, string $at = ''): ?string
+    private static function unstated(mixed $decoded, string $type, string $at = ''): ?string
     {
         if (str_ends_with($type, '[]') && is_array($decoded)) {
             foreach ($decoded as $i => $item) {
-                $wrong = self::nullPlanMember($item, substr($type, 0, -2), "{$at}[{$i}]");
+                $wrong = self::unstated($item, substr($type, 0, -2), "{$at}[{$i}]");
+                if ($wrong !== null) {
+                    return $wrong;
+                }
+            }
+            return null;
+        }
+        if (preg_match('/^array<string,(.+)>$/', $type, $m) === 1 && $decoded instanceof \stdClass) {
+            foreach ((array) $decoded as $key => $item) {
+                $wrong = self::unstated($item, $m[1], "{$at}.{$key}");
                 if ($wrong !== null) {
                     return $wrong;
                 }
@@ -333,21 +339,19 @@ final class Transport
         if (!$decoded instanceof \stdClass || !is_subclass_of($type, ModelInterface::class)) {
             return null;
         }
-        $names = match ($type) {
-            LookupResponse::class => [...array_values(PlanMembers::FLAGS), ...PlanMembers::OBJECTS],
-            WireAsn::class => [PlanMembers::ASN],
-            default => [],
-        };
-        foreach ($names as $name) {
-            if (property_exists($decoded, $name) && $decoded->{$name} === null) {
-                return sprintf("%s that breaks the spec ('%s' can't be null)", $at === '' ? 'an answer' : $at, $name);
-            }
-        }
+        $broken = sprintf('%s that breaks the spec', $at === '' ? 'an answer' : $at);
         $wire = $type::attributeMap();
         foreach ($type::openAPITypes() as $property => $memberType) {
             $name = $wire[$property];
-            if (property_exists($decoded, $name)) {
-                $wrong = self::nullPlanMember($decoded->{$name}, $memberType, $at === '' ? $name : "{$at}.{$name}");
+            if (!property_exists($decoded, $name)) {
+                continue;
+            }
+            if ($decoded->{$name} === null) {
+                if (!$type::isNullable($property)) {
+                    return "{$broken} ('{$name}' can't be null)";
+                }
+            } else {
+                $wrong = self::unstated($decoded->{$name}, $memberType, $at === '' ? $name : "{$at}.{$name}");
                 if ($wrong !== null) {
                     return $wrong;
                 }

@@ -363,7 +363,7 @@ final class LookupTest extends TestCase
     }
 
     // An answer that lists no domains reads them null, never an empty list, and a range's domain the same;
-    // a member served as null reads as left out, as every optional member of a domain answer does.
+    // a member served as null is refused, since the spec allows none there.
     public function testIpRangesWithoutDomainsReadThemNull(): void
     {
         $stub = new Stub(['/domain/example.com' => [
@@ -403,9 +403,12 @@ final class LookupTest extends TestCase
         self::assertSame([], $empty?->domains, 'domains served empty stays an empty list');
         self::assertSame([], $empty->ranges);
 
-        $nulls = $client->lookupDomain('example.com')->ipRanges;
-        self::assertNull($nulls?->domains);
-        self::assertNull($nulls->ranges[0]->domain);
+        try {
+            $client->lookupDomain('example.com', ['retries' => 0]);
+            self::fail('a null member was read as left out');
+        } catch (InternetDataException $e) {
+            self::assertSame(ErrorKind::ServerError, $e->kind);
+        }
     }
 
     public function testTheNewMembersLeftOutOfAnAnswerStayNull(): void
