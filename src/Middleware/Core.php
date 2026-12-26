@@ -125,7 +125,8 @@ final class Core
      * (`quota_exceeded`: a `429` with no answer, or an answer carrying `capReached`, none does today,
      * as the error's `result`) and a key the API refuses (`unauthorized`, `forbidden`) are each logged
      * as an error through `onError`, and a failure that passes by itself (`network`, `server_error`,
-     * `rate_limited`) as a warning through `onWarn`, each at most once a minute. What CAN throw
+     * `rate_limited`) as a warning through `onWarn`, each at most once a minute. A `404` is an error too,
+     * beside the refused key's: the API answers no address with one, so the base URL is wrong. What CAN throw
      * is a misconfiguration - a condition naming a member the plan does not serve, with
      * `onMissingField` set to throw.
      *
@@ -372,7 +373,8 @@ final class Core
      * nowhere else. A spent quota and a refused key are errors, a failure that passes by itself is a
      * warning, each at most once a minute. Where the client has a PSR-16 store the minute is shared
      * by every instance of this core, since under PHP-FPM one lives for a request. A `bad_request`
-     * is said nowhere, since a visitor can cause one.
+     * is said nowhere, since a visitor can cause one, but for a `404`: the API answers no address with
+     * one, so the base URL names no lookup API and nobody is being checked.
      */
     private function reportFailure(InternetDataException $error): void
     {
@@ -396,6 +398,13 @@ final class Core
                 "a lookup raised {$kind}, so this request was {$outcome} without being checked "
                 . '(logged at most once a minute).',
             ),
+            // The API answers no address with a 404, so this one says where the lookups are going.
+            ErrorKind::BadRequest => $error->status === 404 ? $this->logError(
+                self::REFUSED_KEY,
+                "a lookup raised {$kind}: the base URL answered 404, which the API never does for an address, "
+                . "so requests are not being checked. This one was {$outcome}, with nothing attached. Check "
+                . 'the base URL (logged at most once a minute).',
+            ) : null,
             default => null,
         };
     }
