@@ -670,6 +670,8 @@ final class ConformanceTest extends TestCase
             'license_type' => $licenseType,
             'starts' => '2026-01-01T00:00:00Z',
             'expires' => null,
+            'renews_at' => null,
+            'notice_due_at' => null,
             'versions' => [[
                 'id' => "{$base}_v1",
                 'version' => 1,

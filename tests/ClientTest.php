@@ -417,7 +417,7 @@ final class ClientTest extends TestCase
         $version = ['id' => 'bogon_ip_v1', 'version' => 1, 'summary' => 'v1', 'formats' => ['csvgz']];
         $family = ['base' => 'bogon_ip', 'name' => 'Bogon IP', 'summary' => 's', 'standing' => 'licensed',
             'open' => false, 'license_type' => 'standard', 'starts' => null, 'expires' => null,
-            'versions' => [$version]];
+            'renews_at' => null, 'notice_due_at' => null, 'versions' => [$version]];
         $listing = static fn (array $f): array => ['databases' => [$f]];
         $metadata = self::metadata();
         $sums = ['md5' => 'm', 'sha1' => 's1', 'sha256' => 's256', 'sha512' => 's512'];
@@ -481,7 +481,7 @@ final class ClientTest extends TestCase
     {
         $family = ['base' => 'bogon_ip', 'name' => 'Bogon IP', 'summary' => 's', 'standing' => 'licensed',
             'open' => false, 'license_type' => 'standard', 'starts' => '2026-09-04T10:00:00.123Z',
-            'expires' => '2027-09-04T10:00:00+05:30', 'renews_at' => '2027-09-04t10:00:00.5z',
+            'expires' => '2027-09-04T10:00:00+05:30', 'renews_at' => '2027-09-04t10:00:00.5z', 'notice_due_at' => null,
             'versions' => [['id' => 'bogon_ip_v1', 'version' => 1, 'summary' => 'v1', 'formats' => ['csvgz']]]];
         $stub = new Stub([
             Stub::LIST => Stub::ok(['databases' => [$family]]),
@@ -524,7 +524,8 @@ final class ClientTest extends TestCase
     public function testNullableAndOptionalMembersStayAnAnswer(): void
     {
         $family = ['base' => 'bogon_ip', 'name' => 'Bogon IP', 'summary' => 's', 'standing' => 'unlicensed',
-            'open' => true, 'license_type' => null, 'expires' => null,
+            'open' => true, 'license_type' => null, 'starts' => null, 'expires' => null,
+            'renews_at' => null, 'notice_due_at' => null,
             'versions' => [['id' => 'bogon_ip_v1', 'version' => 1, 'summary' => 'v1', 'formats' => ['csvgz']]]];
         $download = ['bytes' => null, 'http_status' => null, 'apikey_id' => null, 'client_ip' => null,
             'user_agent' => null] + self::download();
@@ -539,6 +540,78 @@ final class ClientTest extends TestCase
         self::assertSame(42, $client->database->metadata('bogon_ip_v1')->entries);
         self::assertNull($client->database->downloads()[0]->bytes);
         self::assertCount(3, $stub->calls);
+    }
+
+    /**
+     * The spec requires each of these and lets it be null, so one left out is no answer. Read as null,
+     * a key's `expires` said it never expires and a missing `hard_limit` that nothing caps it. A null
+     * on a member that may not be null is refused too, one an answer may leave out included.
+     */
+    public function testAMemberLeftOutThoughItMayBeNullAndANullWhereNoneMayBeAreRetriedServerErrors(): void
+    {
+        $family = ['base' => 'bogon_ip', 'name' => 'Bogon IP', 'summary' => 's', 'standing' => 'licensed',
+            'open' => false, 'license_type' => null, 'starts' => null, 'expires' => null,
+            'renews_at' => null, 'notice_due_at' => null,
+            'versions' => [['id' => 'bogon_ip_v1', 'version' => 1, 'summary' => 'v1', 'formats' => ['csvgz']]]];
+        $download = self::download();
+        $entitlement = [
+            'org_id' => 'o',
+            'apikey' => ['id' => 'k', 'expires' => null, 'allowed_cidrs' => []],
+            'plan' => ['key' => 'free', 'name' => 'Free', 'tier' => 'free'],
+            'usage' => ['requests' => 1, 'quota' => 2, 'hard_limit' => null,
+                'window_start' => '2026-09-04T07:00:00Z', 'window_end' => '2026-10-04T07:00:00Z'],
+        ];
+        $list = static fn (Client $c): mixed => $c->database->list();
+        $downloads = static fn (Client $c): mixed => $c->database->downloads();
+        $metadata = static fn (Client $c): mixed => $c->database->metadata('bogon_ip_v1');
+        $mine = static fn (Client $c): mixed => $c->myEntitlement();
+        $cases = [];
+        foreach (['license_type', 'starts', 'expires', 'renews_at', 'notice_due_at'] as $name) {
+            $cases["a family without {$name}"] = [
+                $list, Stub::LIST, ['databases' => [array_diff_key($family, [$name => 0])]],
+            ];
+        }
+        foreach (['bytes', 'http_status', 'apikey_id', 'client_ip', 'user_agent'] as $name) {
+            $cases["a download without {$name}"] = [
+                $downloads, Stub::DOWNLOADS, ['downloads' => [array_diff_key($download, [$name => 0])]],
+            ];
+        }
+        $cases['a key without expires'] = [$mine, '/api/v1/entitlement', ['apikey' => [
+            'id' => 'k', 'allowed_cidrs' => [],
+        ]] + $entitlement];
+        $cases['usage without hard_limit'] = [$mine, '/api/v1/entitlement', [
+            'usage' => array_diff_key($entitlement['usage'], ['hard_limit' => 0]),
+        ] + $entitlement];
+        $cases['a null sample_formats'] = [$list, Stub::LIST, ['databases' => [
+            ['versions' => [['sample_formats' => null] + $family['versions'][0]]] + $family,
+        ]]];
+        $cases['a null update_freq'] = [$metadata, Stub::METADATA, ['update_freq' => null] + self::metadata()];
+        $cases['a null column description'] = [$metadata, Stub::METADATA, [
+            'schema' => ['csvgz' => [['name' => 'n', 'type' => 't', 'description' => null]]],
+        ] + self::metadata()];
+
+        // The same answers whole are answers, so a refusal below is the member's doing.
+        foreach ([
+            [$list, Stub::LIST, ['databases' => [$family]]],
+            [$downloads, Stub::DOWNLOADS, ['downloads' => [$download]]],
+            [$metadata, Stub::METADATA, self::metadata()],
+            [$mine, '/api/v1/entitlement', $entitlement],
+        ] as [$call, $path, $body]) {
+            $call(self::client(new Stub([$path => Stub::ok($body)]), retries: 0));
+        }
+        $wrong = [];
+        foreach ($cases as $name => [$call, $path, $body]) {
+            $stub = new Stub([$path => Stub::ok($body)]);
+            try {
+                $call(self::client($stub, retries: 1));
+                $wrong[] = "{$name}: answered";
+            } catch (InternetDataException $e) {
+                if ($e->kind !== ErrorKind::ServerError || $e->status !== 200 || count($stub->calls) !== 2) {
+                    $wrong[] = "{$name}: {$e->kind->value}, " . count($stub->calls) . ' calls';
+                }
+            }
+        }
+        self::assertSame([], $wrong);
     }
 
     /** @return array<string, mixed> */
@@ -693,6 +766,8 @@ final class ClientTest extends TestCase
             'license_type' => 'standard',
             'starts' => null,
             'expires' => null,
+            'renews_at' => null,
+            'notice_due_at' => null,
             'versions' => [[
                 'id' => 'bogon_ip_v1',
                 'version' => 1,

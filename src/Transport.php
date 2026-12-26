@@ -311,9 +311,12 @@ final class Transport
     }
 
     /**
-     * A member the answer serves as null where the spec allows no null, as an unmet requirement, at
-     * any depth; null when there is none. The generated deserializer reads a null member as absent,
-     * so a null `vpn` would be an answer with the member left out.
+     * A member the answer serves as null where the spec allows no null, or leaves out though the
+     * spec requires it, as an unmet requirement, at any depth; null when there is none. The
+     * generated deserializer reads a null member as absent, and an absent member that may be null
+     * as null, so a null `vpn` would be an answer with the member left out, and a key's `expires`
+     * left out would read as one that never expires. What the spec requires of a model is what a
+     * model with nothing set says it lacks.
      */
     private static function unstated(mixed $decoded, string $type, string $at = ''): ?string
     {
@@ -339,14 +342,18 @@ final class Transport
         if (!$decoded instanceof \stdClass || !is_subclass_of($type, ModelInterface::class)) {
             return null;
         }
+        static $required = [];
+        $required[$type] ??= implode("\n", (new $type())->listInvalidProperties());
         $broken = sprintf('%s that breaks the spec', $at === '' ? 'an answer' : $at);
         $wire = $type::attributeMap();
         foreach ($type::openAPITypes() as $property => $memberType) {
             $name = $wire[$property];
             if (!property_exists($decoded, $name)) {
-                continue;
-            }
-            if ($decoded->{$name} === null) {
+                $said = preg_quote($property, '/');
+                if (preg_match("/^'{$said}' (?:can't be null|is required)$/m", $required[$type]) === 1) {
+                    return "{$broken} ('{$name}' is required)";
+                }
+            } elseif ($decoded->{$name} === null) {
                 if (!$type::isNullable($property)) {
                     return "{$broken} ('{$name}' can't be null)";
                 }
