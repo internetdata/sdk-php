@@ -2,6 +2,29 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 3.9.0 - 2026-12-26
+
+### Features
+
+- Take API spec 2026.12.25: a place carries region and coord_precision ([`4fd380e`](https://github.com/internetdata/sdk-php/commit/4fd380e5c037bed839bf0274d2e4f763125bbadd))
+- Middleware: log an error when the base URL answers 404 ([`51867e4`](https://github.com/internetdata/sdk-php/commit/51867e47b9a5f2a4ec5e9810308bd4ba189ad01b))
+
+### Fixes
+
+- Keep the API key and a base URL's login out of dumps and errors ([`6b6dd2f`](https://github.com/internetdata/sdk-php/commit/6b6dd2fc116556afd63261e291b3593a5f67bc2e))
+- Keep tokens out of a failed token exchange's error, and a mistyped login out of a dump ([`b5eee05`](https://github.com/internetdata/sdk-php/commit/b5eee057840138b18905cb96a79042f0105d9fc5))
+- Keep a signed download link's query out of a failed download's error ([`b7274d9`](https://github.com/internetdata/sdk-php/commit/b7274d912fea1c39490cc4509721d2ecccd8d6e2))
+- Refuse an answer missing a member it must carry, such as a key's expires ([`17778b3`](https://github.com/internetdata/sdk-php/commit/17778b345307a4548ca408cba57f45b8d1b40c0a))
+- Refuse an answer with a null the API never sends ([`2a3545d`](https://github.com/internetdata/sdk-php/commit/2a3545d9cee38374947278800f5884ebe27254c7))
+- Keep the caller's text out of the not-an-address message ([`a8b7729`](https://github.com/internetdata/sdk-php/commit/a8b77292abda7e2a690b29636ed3220adb5b1f6a))
+- Keep a batch whole when an address or User-Agent is not UTF-8 ([`1ab6131`](https://github.com/internetdata/sdk-php/commit/1ab6131402d97625e4ed6954ce3da6f4b090163b))
+- Refuse '.' and '..' as a domain, which looked up another path ([`5912f45`](https://github.com/internetdata/sdk-php/commit/5912f450ed4f01aff60ee5fb12ed9d30faa8a5e4))
+- OAuth: a revocation answered by a redirect is an error, not a sign-out ([`9132760`](https://github.com/internetdata/sdk-php/commit/913276086c076d062bd815e1c06f7677f648fd03))
+- OAuth: refuse an empty object where an answer's list belongs ([`c0df0f6`](https://github.com/internetdata/sdk-php/commit/c0df0f6edc4bd43c0ad01cfbd8a2ffe00f9331bd))
+- Middleware: stop a block condition on raw matching any value in the answer ([`ebddefc`](https://github.com/internetdata/sdk-php/commit/ebddefcdfbc1e0443733ba05af26db990a0f769d))
+- Middleware: recognize eight more crawlers ([`66250fc`](https://github.com/internetdata/sdk-php/commit/66250fcc5a94cf6dda5eeb651dc580ce24557c9f))
+- Middleware: recognize seven more crawlers ([`38ab922`](https://github.com/internetdata/sdk-php/commit/38ab92215ce367748a7263472407b68329a3bd36))
+
 ## 3.8.0 - 2026-12-24
 
 ### Features
