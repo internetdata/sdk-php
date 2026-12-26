@@ -219,6 +219,10 @@ final class Client
     public function lookupDomain(string $domain, array $options = []): DomainResult
     {
         CallOptions::assert($options, ['retries', 'timeout']);
+        // A URL drops a `.` or `..` segment, so either went to another path, the key with it.
+        if ($domain === '.' || $domain === '..') {
+            throw new InternetDataException(ErrorKind::BadRequest, 'not a domain name');
+        }
         $request = $this->lookupApi->lookupDomainRequest($domain);
         return $this->transport->await($this->transport->sendAsync(
             $request, $options['retries'] ?? null, CallOptions::timeout($options),

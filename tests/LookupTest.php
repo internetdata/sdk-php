@@ -1711,4 +1711,21 @@ final class LookupTest extends TestCase
         self::assertSame(['9.9.9.1', '9.9.9.2'], $sent['ips']);
         self::assertSame(['9.9.9.1' => "Googlebot \u{FFFD}"], $sent['user_agents']);
     }
+
+    public function testADotSegmentIsNoDomainAndNothingIsSent(): void
+    {
+        $stub = new Stub();
+        $client = new Client(new Options(apiKey: 'k', retries: 0, httpClient: $stub->client));
+
+        foreach (['.', '..'] as $domain) {
+            try {
+                $client->lookupDomain($domain);
+                self::fail("{$domain} was looked up");
+            } catch (InternetDataException $e) {
+                self::assertSame(ErrorKind::BadRequest, $e->kind, $domain);
+                self::assertNull($e->status, $domain);
+            }
+        }
+        self::assertSame([], $stub->calls);
+    }
 }
