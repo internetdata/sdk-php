@@ -10,6 +10,7 @@ use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Promise\Each;
 use GuzzleHttp\Promise\PromiseInterface;
+use GuzzleHttp\Psr7\Uri;
 use InvalidArgumentException;
 use InternetData\Internal\Api\DatabaseV2Api;
 use InternetData\Internal\Api\EntitlementApi as WireEntitlementApi;
@@ -72,8 +73,12 @@ final class Client
         // The spec gives the lookups a host of their own, which the generated
         // request builders would use over this one: a client given any other base
         // URL would look its addresses up in production.
+        // A base URL that is no URL failed every call with Guzzle's own exception, whose trace holds
+        // the request and so the key. Each call now fails as a network error, with nothing sent.
+        $usable = self::parses($options->baseUrl);
+        $baseUrl = $usable ? rtrim($options->baseUrl, '/') : 'http://unusable-base-url.invalid';
         $config = (new Configuration())
-            ->setHost(rtrim($options->baseUrl, '/'))
+            ->setHost($baseUrl)
             ->setIgnoreOperationHosts(true)
             ->setUserAgent(self::userAgent());
         // Set only when there is one: `Authorization: Bearer ` with nothing after
@@ -92,6 +97,7 @@ final class Client
             $options->retries,
             $options->timeout,
             ownHttp: $options->httpClient === null && !self::guzzleHandlerReplaced(),
+            unusable: $usable ? null : 'the base URL is not a valid URL',
         );
         $this->store = $options->cache ? $options->cacheStore : null;
         $this->cache = match (true) {
@@ -99,13 +105,23 @@ final class Client
             $options->cacheStore !== null => new StoreCache(
                 $options->cacheStore,
                 $options->cacheTtlSeconds,
-                $apiKey . "\0" . rtrim($options->baseUrl, '/'),
+                new \SensitiveParameterValue($apiKey . "\0" . rtrim($options->baseUrl, '/')),
             ),
             default => new Cache($options->cacheMaxSize, $options->cacheTtlSeconds),
         };
         $this->concurrency = $options->concurrency;
         $this->database = new DatabaseApi(new DatabaseV2Api($http, $config), $this->transport, self::userAgent());
-        $this->oauth = new OauthApi($this->transport, self::oauthBase($options->baseUrl), self::userAgent());
+        $this->oauth = new OauthApi($this->transport, self::oauthBase($baseUrl), self::userAgent());
+    }
+
+    private static function parses(#[\SensitiveParameter] string $baseUrl): bool
+    {
+        try {
+            new Uri(rtrim($baseUrl, '/') . '/path');
+            return true;
+        } catch (InvalidArgumentException) {
+            return false;
+        }
     }
 
     // Guzzle 8 lets an app replace its default handler for the whole process, and a client built
@@ -166,7 +182,7 @@ final class Client
     public function lookup(string $ip, array $options = []): Result
     {
         CallOptions::assert($options, ['retries', 'timeout', 'userAgent']);
-        return $this->lookupAsync($ip, $options)->wait();
+        return $this->transport->await($this->lookupAsync($ip, $options));
     }
 
     /**
@@ -182,10 +198,10 @@ final class Client
     {
         CallOptions::assert($options, ['retries', 'timeout']);
         $request = $this->lookupApi->lookupAsnRequest((string) $asn);
-        return $this->transport->sendAsync(
+        return $this->transport->await($this->transport->sendAsync(
             $request, $options['retries'] ?? null, CallOptions::timeout($options),
             read: self::asnResult(...),
-        )->then(self::uncapped(...))->wait();
+        )->then(self::uncapped(...)));
     }
 
     /**
@@ -201,10 +217,10 @@ final class Client
     {
         CallOptions::assert($options, ['retries', 'timeout']);
         $request = $this->lookupApi->lookupDomainRequest($domain);
-        return $this->transport->sendAsync(
+        return $this->transport->await($this->transport->sendAsync(
             $request, $options['retries'] ?? null, CallOptions::timeout($options),
             read: self::domainResult(...),
-        )->then(self::uncapped(...))->wait();
+        )->then(self::uncapped(...)));
     }
 
     /**
@@ -227,10 +243,10 @@ final class Client
     {
         CallOptions::assert($options, ['retries', 'timeout', 'userAgent']);
         $request = self::withUserAgent($this->lookupApi->lookupMyIpRequest(), CallOptions::userAgent($options));
-        return $this->transport->sendAsync(
+        return $this->transport->await($this->transport->sendAsync(
             $request, $options['retries'] ?? null, CallOptions::timeout($options),
             read: self::result(...),
-        )->then(self::uncapped(...))->wait();
+        )->then(self::uncapped(...)));
     }
 
     /**
@@ -255,12 +271,12 @@ final class Client
     {
         CallOptions::assert($options, ['retries', 'timeout']);
         $request = $this->entitlementApi->myEntitlementRequest();
-        return $this->transport->sendAsync(
+        return $this->transport->await($this->transport->sendAsync(
             $request, $options['retries'] ?? null, CallOptions::timeout($options),
             read: static fn (ResponseInterface $r): Entitlement => Entitlement::fromWire(
                 Transport::toModel((string) $r->getBody(), WireEntitlement::class, $r->getStatusCode()),
             ),
-        )->wait();
+        ));
     }
 
     /**
@@ -369,11 +385,15 @@ final class Client
         // Reinstated in input order: the callbacks fire in completion order, and
         // a caller iterating the result should see what they passed in.
         $ordered = [];
+        // A failed chunk's addresses share one error, and go on sharing it once it is rebuilt.
+        $scrubbed = new \WeakMap();
         foreach ($asked as $i => $ip) {
             $answer = $answers[$keys[$i]];
-            $ordered[$ip] = $answer instanceof Result && $answer->capReached === true
-                ? new CapReachedException($answer)
-                : $answer;
+            if ($answer instanceof InternetDataException) {
+                $ordered[$ip] = $scrubbed[$answer] ??= Errors::scrubbed($answer);
+                continue;
+            }
+            $ordered[$ip] = $answer->capReached === true ? new CapReachedException($answer) : $answer;
         }
         return $ordered;
     }
@@ -607,7 +627,7 @@ final class Client
      * `https://api.internetdata.io` signs in at `https://internetdata.io`; any
      * other base URL is used as given.
      */
-    private static function oauthBase(string $baseUrl): string
+    private static function oauthBase(#[\SensitiveParameter] string $baseUrl): string
     {
         return (string) preg_replace_callback(
             '~^([a-z][a-z0-9+.-]*://)api(?:-([a-z0-9-]+))?\.~i',

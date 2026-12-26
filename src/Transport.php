@@ -7,6 +7,7 @@ namespace InternetData;
 use Closure;
 use Exception;
 use GuzzleHttp\ClientInterface;
+use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\RequestOptions;
 use JsonException;
@@ -55,14 +56,22 @@ final class Transport
         private readonly float $timeout,
         /** Whether `$http` is the client this SDK built, on Guzzle's own default handler. */
         private readonly bool $ownHttp = false,
+        /** Why no call can be made at all, or null. */
+        private readonly ?string $unusable = null,
     ) {
     }
 
-    public function send(RequestInterface $request, ?int $retries = null): ResponseInterface
+    /**
+     * Waits for a call, raising its failure as one built from here (`Errors::scrubbed`). Every public
+     * call that can fail waits through this.
+     */
+    public function await(#[\SensitiveParameter] PromiseInterface $promise): mixed
     {
-        // The declared return type is what enforces the narrowing: `wait()` is
-        // typed `mixed`, and strict_types turns anything else into a TypeError.
-        return $this->sendAsync($request, $retries)->wait();
+        try {
+            return $promise->wait();
+        } catch (InternetDataException $e) {
+            throw Errors::scrubbed($e);
+        }
     }
 
     /**
@@ -78,9 +87,9 @@ final class Transport
      * @param Closure(ResponseInterface): T $read
      * @return T
      */
-    public function read(RequestInterface $request, Closure $read): mixed
+    public function read(#[\SensitiveParameter] RequestInterface $request, Closure $read): mixed
     {
-        return $this->sendAsync($request, read: $read)->wait();
+        return $this->await($this->sendAsync($request, read: $read));
     }
 
     /**
@@ -92,12 +101,15 @@ final class Transport
      *        call returns, inside the attempt; without it the response itself is returned.
      */
     public function sendAsync(
-        RequestInterface $request,
+        #[\SensitiveParameter] RequestInterface $request,
         ?int $retries = null,
         ?float $timeout = null,
         ?Closure $classify = null,
         ?Closure $read = null,
     ): PromiseInterface {
+        if ($this->unusable !== null) {
+            return Create::rejectionFor(new InternetDataException(ErrorKind::Network, $this->unusable));
+        }
         $bound = $timeout === null
             ? []
             : [RequestOptions::TIMEOUT => $timeout, RequestOptions::CONNECT_TIMEOUT => $timeout];
@@ -126,7 +138,10 @@ final class Transport
      * memory. `$errorMessage` stands in for the response body on a failure,
      * which is what keeps an unbounded error page unread.
      */
-    public function sendStreaming(RequestInterface $request, string $errorMessage): ResponseInterface
+    public function sendStreaming(
+        #[\SensitiveParameter] RequestInterface $request,
+        string $errorMessage,
+    ): ResponseInterface
     {
         // On Guzzle 8 a streamed request goes through the stream handler wherever allow_url_fopen
         // is on. That handler ignores connect_timeout, and its `timeout` bounds the wait for the
@@ -413,7 +428,7 @@ final class Transport
      * @param (Closure(ResponseInterface): mixed)|null $read
      */
     private function attempt(
-        RequestInterface $request,
+        #[\SensitiveParameter] RequestInterface $request,
         int $left,
         int $attempt,
         int $delayMs,

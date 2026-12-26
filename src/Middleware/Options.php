@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace InternetData\Middleware;
 
 use InternetData\Client;
+use InternetData\Errors;
 use Psr\SimpleCache\CacheInterface;
 
 /**
@@ -23,7 +24,9 @@ final class Options
          */
         public readonly ?Client $client = null,
         /** With none, or a blank one, and no `client`, the middleware warns when it is built. */
+        #[\SensitiveParameter]
         public readonly ?string $apiKey = null,
+        #[\SensitiveParameter]
         public readonly ?string $baseUrl = null,
         /**
          * Seconds a lookup may hold the request. Defaults to 2.5, a much tighter bound
@@ -97,5 +100,18 @@ final class Options
          */
         public readonly mixed $onError = null,
     ) {
+    }
+
+    /**
+     * What `var_dump` and `print_r` show: neither the key nor a login in the base URL.
+     *
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return array_merge(get_object_vars($this), [
+            'apiKey' => $this->apiKey === null ? null : '(hidden)',
+            'baseUrl' => $this->baseUrl === null ? null : Errors::baseWithoutLogin($this->baseUrl),
+        ]);
     }
 }

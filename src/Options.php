@@ -22,7 +22,9 @@ final class Options
          * Your API key: create a free one in the console. A batch needs a key on a paid
          * plan. A database download needs a key carrying the `db.download` scope.
          */
+        #[\SensitiveParameter]
         public readonly ?string $apiKey = null,
+        #[\SensitiveParameter]
         public readonly string $baseUrl = Client::DEFAULT_BASE_URL,
         /** Retry attempts for a transient failure. */
         public readonly int $retries = 2,
@@ -92,5 +94,18 @@ final class Options
             throw new InvalidArgumentException('apiKey must not contain a control character');
         }
         CallOptions::assertTimeout($timeout);
+    }
+
+    /**
+     * What `var_dump` and `print_r` show: neither the key nor a login in the base URL.
+     *
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return array_merge(get_object_vars($this), [
+            'apiKey' => $this->apiKey === null ? null : '(hidden)',
+            'baseUrl' => Errors::baseWithoutLogin($this->baseUrl),
+        ]);
     }
 }

@@ -7,8 +7,11 @@ namespace InternetData;
 use DateTimeImmutable;
 use DateTimeZone;
 use Exception;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use Psr\Http\Message\ResponseInterface;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -91,7 +94,7 @@ final class Errors
         );
     }
 
-    public static function coerce(mixed $reason): InternetDataException
+    public static function coerce(#[\SensitiveParameter] mixed $reason): InternetDataException
     {
         if ($reason instanceof InternetDataException) {
             return $reason;
@@ -118,10 +121,38 @@ final class Errors
         );
     }
 
+    /** A base URL without the user and password in it, one with no `//` included. */
+    public static function baseWithoutLogin(#[\SensitiveParameter] string $baseUrl): string
+    {
+        return (string) preg_replace('~^((?:[a-z][a-z0-9+.-]*:)?//)?[^/?#]*@~i', '$1', $baseUrl);
+    }
+
     /** A message naming a URL, without the user and password in it. */
     public static function withoutLogin(#[\SensitiveParameter] string $text): string
     {
         return (string) preg_replace(self::URL_LOGIN, '', $text);
+    }
+
+    /**
+     * The same failure, built again from the caller's own frames. An exception raised inside a
+     * promise records Guzzle's request, and so the API key, among its trace's arguments and under
+     * it as the cause, and dumping it printed both.
+     */
+    public static function scrubbed(#[\SensitiveParameter] InternetDataException $e): InternetDataException
+    {
+        if ($e instanceof CapReachedException) {
+            return new CapReachedException($e->result);
+        }
+        if ($e instanceof OauthException) {
+            return new ($e::class)($e->errorCode, $e->errorDescription, $e->status, $e->kind);
+        }
+        return new InternetDataException(
+            $e->kind,
+            self::withoutLogin($e->getMessage()),
+            $e->status,
+            $e->retryAfterSeconds,
+            self::cause($e->getPrevious()),
+        );
     }
 
     /**
@@ -143,6 +174,26 @@ final class Errors
         return new InternetDataException(
             ErrorKind::ServerError,
             'the download link the API answered with is not a URL that can be fetched',
+        );
+    }
+
+    /**
+     * What stands under a rebuilt failure: a connection failure keeps its class and a request with
+     * no headers, and anything else its class by name. Neither holds a login or a query.
+     */
+    private static function cause(#[\SensitiveParameter] ?Throwable $previous): ?Throwable
+    {
+        if ($previous === null) {
+            return null;
+        }
+        $message = (string) preg_replace(self::URL_QUERY, '', self::withoutLogin($previous->getMessage()));
+        if (!$previous instanceof ConnectException) {
+            return new RuntimeException(sprintf('%s: %s', $previous::class, $message));
+        }
+        $request = $previous->getRequest();
+        return new ConnectException(
+            $message,
+            new Request($request->getMethod(), $request->getUri()->withUserInfo('')->withQuery('')),
         );
     }
 
