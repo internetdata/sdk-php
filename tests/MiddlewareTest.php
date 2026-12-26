@@ -1985,4 +1985,16 @@ final class Req
         public readonly string $ip = '146.70.116.130',
     ) {
     }
+
+    public function testATermOnTheRawAnswerMatchesNoneOfItsValues(): void
+    {
+        $stub = new Stub(Stub::lookups([self::PUBLIC_IP => Stub::ok(Stub::answer(self::PUBLIC_IP, ['is_tor' => true]))]));
+        $core = self::core(new MwOptions(
+            client: self::client($stub),
+            blockCondition: ['raw' => true],
+            onMissingField: 'ignore',
+        ));
+
+        self::assertFalse($core->evaluate(new Req())?->blocked);
+    }
 }

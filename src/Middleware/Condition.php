@@ -256,8 +256,9 @@ final class Condition
     private static function matchesValue(mixed $want, mixed $got): bool
     {
         // A member the answer holds as a list (`web`'s rows, `pubproxy.protocols`) matches
-        // when any one element does, so an object term must hold within a single row.
-        if (is_array($got)) {
+        // when any one element does, so an object term must hold within a single row. `raw` is
+        // an array too, but a map, and matching any value in it matched whole answers.
+        if (is_array($got) && array_is_list($got)) {
             foreach ($got as $element) {
                 if (self::matchesValue($want, $element)) {
                     return true;
