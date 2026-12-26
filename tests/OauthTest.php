@@ -7,6 +7,7 @@ namespace InternetData\Tests;
 use GuzzleHttp\Psr7\Uri;
 use InternetData\Client;
 use InternetData\DeviceAuthorization;
+use InternetData\ErrorKind;
 use InternetData\InternetDataException;
 use InternetData\OauthAccessDeniedException;
 use InternetData\OauthException;
@@ -773,5 +774,23 @@ final class OauthTest extends TestCase
     {
         ksort($fields);
         return $fields;
+    }
+
+    public function testARevocationAnsweredByARedirectIsNotDone(): void
+    {
+        foreach ([301, 302, 304] as $status) {
+            $stub = new OauthStub([['status' => $status, 'body' => '']]);
+            $client = new Client(new Options(retries: 0, httpClient: $stub->client));
+            try {
+                $client->oauth->revoke('cid', 'mo_rt_x');
+                self::fail("a {$status} signed out");
+            } catch (InternetDataException $e) {
+                self::assertSame(ErrorKind::ServerError, $e->kind);
+                self::assertSame($status, $e->status);
+            }
+        }
+        $stub = new OauthStub([['status' => 204, 'body' => '']]);
+        (new Client(new Options(retries: 0, httpClient: $stub->client)))->oauth->revoke('cid', 'mo_rt_x');
+        self::assertCount(1, $stub->requests);
     }
 }
