@@ -439,12 +439,10 @@ final class Client
         // call cannot read: a domain cost three retried server_errors. A zone is
         // no part of the address, so it is left out of the check.
         if (filter_var(Bogon::unzoned($ip), FILTER_VALIDATE_IP) === false) {
+            // Without the text, which a visitor may have written into a forwarded header.
             return Create::rejectionFor(new InternetDataException(
                 ErrorKind::BadRequest,
-                sprintf(
-                    "'%s' is not an IP address: look up an AS with lookupAsn, and a domain with lookupDomain",
-                    $ip,
-                ),
+                'not an IP address: look up an AS with lookupAsn, and a domain with lookupDomain',
                 null,
             ));
         }

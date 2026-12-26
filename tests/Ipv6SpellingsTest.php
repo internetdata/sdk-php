@@ -223,7 +223,7 @@ final class Ipv6SpellingsTest extends TestCase
                 self::fail("{$not} is no address");
             } catch (InternetDataException $e) {
                 self::assertSame(ErrorKind::BadRequest, $e->kind, $not);
-                self::assertStringContainsString("'{$not}' is not an IP address", $e->getMessage());
+                self::assertStringStartsWith('not an IP address: ', $e->getMessage());
             }
         }
         self::assertSame(['/8.8.8.8'], $stub->calls, 'refused before anything is sent');
