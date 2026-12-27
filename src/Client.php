@@ -131,9 +131,11 @@ final class Client
         $baseUrl = rtrim($configured, '/');
         try {
             $uri = new Uri("{$baseUrl}/path");
-            // Guzzle sends one with a host and no scheme, such as localhost:8080, over http.
-            $usable = !$ownHttp
-                || ($uri->getHost() !== '' && in_array($uri->getScheme(), ['', 'http', 'https'], true));
+            // Guzzle sends one with a host and no scheme, such as localhost:8080, over http, and
+            // none whose host holds a space, a `%` or anything past ASCII.
+            $host = $uri->getHost();
+            $usable = !$ownHttp || ($host !== '' && preg_match('/[^\x21-\x7E]|%/', $host) === 0
+                && in_array($uri->getScheme(), ['', 'http', 'https'], true));
         } catch (InvalidArgumentException) {
             $usable = false;
         }

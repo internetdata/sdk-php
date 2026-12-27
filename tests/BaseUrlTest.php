@@ -29,6 +29,10 @@ final class BaseUrlTest extends TestCase
         'http://',
         'ftp://gateway.example.test',
         '',
+        // Guzzle 7 parses these hosts and then refuses to send to them.
+        'http://%zz',
+        'https://gateway.example.test ',
+        'https://bücher.example',
     ];
 
     public function testABaseUrlNoRequestCanBeSentToIsRefusedWhenBuilt(): void
