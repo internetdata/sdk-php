@@ -649,12 +649,13 @@ final class Client
      * Where the authorization server is: the apex, since the API's own host
      * serves no OAuth. `api.` is dropped and `api-<env>.` becomes `<env>.`, so
      * `https://api.internetdata.io` signs in at `https://internetdata.io`; any
-     * other base URL is used as given.
+     * other base URL is used as given. A login before the host is kept.
      */
     private static function oauthBase(#[\SensitiveParameter] string $baseUrl): string
     {
         return (string) preg_replace_callback(
-            '~^([a-z][a-z0-9+.-]*://)api(?:-([a-z0-9-]+))?\.~i',
+            // Atomic, so a login that starts with `api.` is never read as the host.
+            '~^([a-z][a-z0-9+.-]*://(?>(?:[^/?#]*@)?))api(?:-([a-z0-9-]+))?\.~i',
             static fn (array $m): string => $m[1] . (($m[2] ?? '') === '' ? '' : "{$m[2]}."),
             rtrim($baseUrl, '/'),
         );

@@ -401,6 +401,25 @@ final class OauthTest extends TestCase
         }
     }
 
+    // A login before an `api.` host kept the `api.`, so the sign-in went to the API, which has none.
+    public function testALoginBeforeTheApiHostStillSignsInAtTheApex(): void
+    {
+        foreach ([
+            'https://u:l0gin@api.internetdata.io' => ['https://u:l0gin@internetdata.io', 'https://internetdata.io'],
+            'https://u:l0gin@api-qa.example.test' => ['https://u:l0gin@qa.example.test', 'https://qa.example.test'],
+            // A login that starts like the API's host is a login still.
+            'https://api.u@gateway.example.test' => ['https://api.u@gateway.example.test', 'https://gateway.example.test'],
+        ] as $base => [$sent, $browser]) {
+            $stub = new OauthStub([['status' => 200, 'body' => self::EVERY_REQUIRED_MEMBER]]);
+            $client = new Client(new Options(baseUrl: $base, httpClient: $stub->client));
+            $client->oauth->metadata();
+
+            self::assertSame("{$sent}/.well-known/oauth-authorization-server", $stub->requests[0]['url'], $base);
+            $url = $client->oauth->authorizationUrl('internetdata-cli', 'http://127.0.0.1/cb', 'x');
+            self::assertStringStartsWith("{$browser}/oauth/authorize?", $url, $base);
+        }
+    }
+
     public function testAnAuthorizationUrlLeavesOutAnEmptyOptionAndRefusesAnEmptyValue(): void
     {
         $case = self::$corpus['deferred']['authorizationUrl'][0];
