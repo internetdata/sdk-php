@@ -7,7 +7,6 @@ namespace InternetData;
 use Closure;
 use Exception;
 use GuzzleHttp\ClientInterface;
-use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\RequestOptions;
 use JsonException;
@@ -56,8 +55,6 @@ final class Transport
         private readonly float $timeout,
         /** Whether `$http` is the client this SDK built, on Guzzle's own default handler. */
         private readonly bool $ownHttp = false,
-        /** Why no call can be made at all, or null. */
-        private readonly ?string $unusable = null,
     ) {
     }
 
@@ -107,9 +104,6 @@ final class Transport
         ?Closure $classify = null,
         ?Closure $read = null,
     ): PromiseInterface {
-        if ($this->unusable !== null) {
-            return Create::rejectionFor(new InternetDataException(ErrorKind::Network, $this->unusable));
-        }
         $bound = $timeout === null
             ? []
             : [RequestOptions::TIMEOUT => $timeout, RequestOptions::CONNECT_TIMEOUT => $timeout];

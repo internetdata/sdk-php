@@ -71,15 +71,16 @@ final class Client
      */
     public readonly OauthApi $oauth;
 
-    public function __construct(Options $options = new Options())
+    /**
+     * @throws InvalidArgumentException `baseUrl` is not one a request can be sent to.
+     */
+    public function __construct(#[\SensitiveParameter] Options $options = new Options())
     {
+        $ownHttp = $options->httpClient === null && !self::guzzleHandlerReplaced();
+        $baseUrl = self::usableBaseUrl($options->baseUrl, $ownHttp);
         // The spec gives the lookups a host of their own, which the generated
         // request builders would use over this one: a client given any other base
         // URL would look its addresses up in production.
-        // A base URL that is no URL failed every call with Guzzle's own exception, whose trace holds
-        // the request and so the key. Each call now fails as a network error, with nothing sent.
-        $usable = self::parses($options->baseUrl);
-        $baseUrl = $usable ? rtrim($options->baseUrl, '/') : 'http://unusable-base-url.invalid';
         $config = (new Configuration())
             ->setHost($baseUrl)
             ->setIgnoreOperationHosts(true)
@@ -99,8 +100,7 @@ final class Client
             $http,
             $options->retries,
             $options->timeout,
-            ownHttp: $options->httpClient === null && !self::guzzleHandlerReplaced(),
-            unusable: $usable ? null : 'the base URL is not a valid URL',
+            ownHttp: $ownHttp,
         );
         $this->store = $options->cache ? $options->cacheStore : null;
         $this->cache = match (true) {
@@ -108,7 +108,7 @@ final class Client
             $options->cacheStore !== null => new StoreCache(
                 $options->cacheStore,
                 $options->cacheTtlSeconds,
-                new \SensitiveParameterValue($apiKey . "\0" . rtrim($options->baseUrl, '/')),
+                new \SensitiveParameterValue($apiKey . "\0" . $baseUrl),
             ),
             default => new Cache($options->cacheMaxSize, $options->cacheTtlSeconds),
         };
@@ -117,14 +117,27 @@ final class Client
         $this->oauth = new OauthApi($this->transport, self::oauthBase($baseUrl), self::userAgent());
     }
 
-    private static function parses(#[\SensitiveParameter] string $baseUrl): bool
+    /**
+     * The base URL with no trailing slash. One no request can be sent to is refused here: every call
+     * failed with nothing sent, so a middleware let every visitor through. The message leaves the URL
+     * out, since it may hold a login. A caller's own HTTP client, or a replaced Guzzle default handler,
+     * may resolve a relative one or send another scheme, so there only one that is no URL is refused.
+     */
+    private static function usableBaseUrl(#[\SensitiveParameter] string $configured, bool $ownHttp): string
     {
+        $baseUrl = rtrim($configured, '/');
         try {
-            new Uri(rtrim($baseUrl, '/') . '/path');
-            return true;
+            $uri = new Uri("{$baseUrl}/path");
+            // Guzzle sends one with a host and no scheme, such as localhost:8080, over http.
+            $usable = !$ownHttp
+                || ($uri->getHost() !== '' && in_array($uri->getScheme(), ['', 'http', 'https'], true));
         } catch (InvalidArgumentException) {
-            return false;
+            $usable = false;
         }
+        if (!$usable) {
+            throw new InvalidArgumentException('baseUrl is not an http or https URL with a host');
+        }
+        return $baseUrl;
     }
 
     // Guzzle 8 lets an app replace its default handler for the whole process, and a client built

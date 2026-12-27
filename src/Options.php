@@ -24,6 +24,7 @@ final class Options
          */
         #[\SensitiveParameter]
         public readonly ?string $apiKey = null,
+        /** Where the API is. One no request can be sent to is refused by `new Client`. */
         #[\SensitiveParameter]
         public readonly string $baseUrl = Client::DEFAULT_BASE_URL,
         /** Retry attempts for a transient failure. */

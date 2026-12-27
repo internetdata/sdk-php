@@ -74,9 +74,12 @@ final class Core
     /** @var array<string, float> When each line was last logged, as `microtime(true)` reads, by its key. */
     private array $loggedAt = [];
 
-    /** @param callable(mixed): ?string $defaultIpSelector */
+    /**
+     * @param callable(mixed): ?string $defaultIpSelector
+     * @throws \InvalidArgumentException An option cannot be used, such as a `baseUrl` no request can be sent to.
+     */
     public function __construct(
-        Options $options,
+        #[\SensitiveParameter] Options $options,
         callable $defaultIpSelector,
     ) {
         // Kept without them, so no dump of this core shows either.
