@@ -984,6 +984,35 @@ final class MiddlewareTest extends TestCase
         }
     }
 
+    // A visitor behind a trusted header may write a zone, which is sent, and a gateway may answer that
+    // path 404: the visitor could otherwise set the line off.
+    public function testA404ToAZonedAddressIsNotSaid(): void
+    {
+        $errors = $warnings = [];
+        $stub = new Stub();
+        $core = self::core(new MwOptions(
+            client: self::client($stub),
+            onWarn: static function (string $m) use (&$warnings): void {
+                $warnings[] = $m;
+            },
+            onError: static function (string $m) use (&$errors): void {
+                $errors[] = $m;
+            },
+        ));
+
+        $lookup = $core->evaluate(new Req(ip: '2606:4700:4700::1111%x/y'));
+
+        self::assertSame(['/2606:4700:4700::1111%x/y'], $stub->calls);
+        self::assertSame(404, $lookup?->error?->status);
+        self::assertFalse($lookup->blocked, 'it fails open');
+        self::assertSame([], [...$errors, ...$warnings]);
+
+        $core->evaluate(new Req(ip: '2606:4700:4700::1111'));
+        self::assertCount(1, $errors);
+        self::assertStringContainsString('404', $errors[0]);
+        self::assertSame([], $warnings);
+    }
+
     public function testAnUnreachableApiIsAWarningOnceAMinute(): void
     {
         $warnings = [];

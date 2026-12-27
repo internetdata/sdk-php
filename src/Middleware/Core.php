@@ -133,7 +133,8 @@ final class Core
      * as the error's `result`) and a key the API refuses (`unauthorized`, `forbidden`) are each logged
      * as an error through `onError`, and a failure that passes by itself (`network`, `server_error`,
      * `rate_limited`) as a warning through `onWarn`, each at most once a minute. A `404` is an error too,
-     * beside the refused key's: the API answers no address with one, so the base URL is wrong. What CAN throw
+     * beside the refused key's: the API answers no address with one, so the base URL is wrong, unless the
+     * address carried a zone, which the visitor may have written. What CAN throw
      * is a misconfiguration - a condition naming a member the plan does not serve, with
      * `onMissingField` set to throw.
      *
@@ -182,7 +183,7 @@ final class Core
         try {
             $result = $this->client->lookup($ip, $agent === '' ? [] : ['userAgent' => $agent]);
         } catch (InternetDataException $error) {
-            $this->reportFailure($error);
+            $this->reportFailure($error, $ip);
             return new Lookup(
                 blocked: $this->options->failClosed,
                 ip: $ip,
@@ -381,9 +382,10 @@ final class Core
      * warning, each at most once a minute. Where the client has a PSR-16 store the minute is shared
      * by every instance of this core, since under PHP-FPM one lives for a request. A `bad_request`
      * is said nowhere, since a visitor can cause one, but for a `404`: the API answers no address with
-     * one, so the base URL names no lookup API and nobody is being checked.
+     * one, so the base URL names no lookup API and nobody is being checked. A zoned address is sent with
+     * its zone, text a visitor may write, and a gateway may answer that path 404, so it says nothing.
      */
-    private function reportFailure(InternetDataException $error): void
+    private function reportFailure(InternetDataException $error, string $ip): void
     {
         $refused = $this->options->failClosed;
         $outcome = $refused ? 'refused' : 'let through';
@@ -406,7 +408,7 @@ final class Core
                 . '(logged at most once a minute).',
             ),
             // The API answers no address with a 404, so this one says where the lookups are going.
-            ErrorKind::BadRequest => $error->status === 404 ? $this->logError(
+            ErrorKind::BadRequest => $error->status === 404 && !str_contains($ip, '%') ? $this->logError(
                 self::REFUSED_KEY,
                 "a lookup raised {$kind}: the base URL answered 404, which the API never does for an address, "
                 . "so requests are not being checked. This one was {$outcome}, with nothing attached. Check "
