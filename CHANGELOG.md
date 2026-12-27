@@ -2,6 +2,19 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 3.9.1 - 2026-12-27
+
+### Fixes
+
+- Refuse a base URL no request can be sent to when the client is built ([`b5ded1d`](https://github.com/internetdata/sdk-php/commit/b5ded1d1105a835256291d868d06b6590b525b0d))
+- Refuse a base URL whose host Guzzle will not send to ([`069c98d`](https://github.com/internetdata/sdk-php/commit/069c98d57ffff43ce019af8d1d858b7e47e47404))
+- Keep a password holding a / out of a failed call's error ([`92cbe12`](https://github.com/internetdata/sdk-php/commit/92cbe1211e65423664bfa0cb9dcbccf49d539be2))
+- Middleware: log nothing for a 404 to a zoned address ([`7cf1730`](https://github.com/internetdata/sdk-php/commit/7cf17301a44386c2598f87d1270a0ca6cd26e00a))
+- OAuth: sign in at the apex when an api. base URL holds a login ([`1dba0c6`](https://github.com/internetdata/sdk-php/commit/1dba0c6abca9aa33937d9aee7bfe3213bb4a2fa2))
+- Wait out a Retry-After date by its numbers, whatever weekday it names ([`a13e558`](https://github.com/internetdata/sdk-php/commit/a13e558871f081c6912017a6479219f1d05ae81c))
+- Refuse an unknown database format as a bad request ([`36df583`](https://github.com/internetdata/sdk-php/commit/36df583b328782d69d29f4bb3d7d445a5ecdede1))
+- Middleware: recognize four more crawlers ([`1def8d6`](https://github.com/internetdata/sdk-php/commit/1def8d66ca258fe786ab15e23adb4e3d7c545a3e))
+
 ## 3.9.0 - 2026-12-26
 
 ### Features
