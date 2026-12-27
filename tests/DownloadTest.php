@@ -72,6 +72,29 @@ final class DownloadTest extends TestCase
         );
     }
 
+    public function testAFormatTheApiDoesNotPublishIsABadRequestWithNothingSent(): void
+    {
+        $client = $this->client(['blobBytes' => self::SMALL]);
+        $path = $this->tmp . '/bad.xml';
+        foreach ([
+            'checksums' => static fn () => $client->database->checksums('bogon_ip_v1', 'xml'),
+            'downloadUrl' => static fn () => $client->database->downloadUrl('bogon_ip_v1', 'xml'),
+            'download' => static fn () => $client->database->download('bogon_ip_v1', 'xml', $path),
+            'downloadBytes' => static fn () => $client->database->downloadBytes('bogon_ip_v1', 'xml'),
+        ] as $name => $call) {
+            try {
+                $call();
+                self::fail("{$name} took a format");
+            } catch (InternetDataException $e) {
+                self::assertSame(ErrorKind::BadRequest, $e->kind, $name);
+                self::assertNull($e->status, $name);
+                self::assertSame('unknown database format: use csvgz or mmdb', $e->getMessage(), $name);
+            }
+        }
+        self::assertSame([], $this->origin->requests());
+        self::assertFileDoesNotExist($path . '.part');
+    }
+
     public function testABuildGoesOnTheDownloadRequestAndNoneWithoutOne(): void
     {
         $client = $this->client(['blobBytes' => self::SMALL]);
