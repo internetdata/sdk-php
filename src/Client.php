@@ -101,6 +101,9 @@ final class Client
             $options->retries,
             $options->timeout,
             ownHttp: $ownHttp,
+            // An `@` past the host is a path's, or ends a password holding a `/`, `?` or `#`, which
+            // Guzzle's account of any failure would quote.
+            hideReasons: str_contains(Errors::baseWithoutLogin($baseUrl), '@'),
         );
         $this->store = $options->cache ? $options->cacheStore : null;
         $this->cache = match (true) {

@@ -179,6 +179,74 @@ final class SecretsTest extends TestCase
         }
     }
 
+    public function testAPasswordPastTheHostIsInNoFailure(): void
+    {
+        foreach (['/', '?', '#'] as $character) {
+            // Read as the host `user`, port 12, then a path, query or fragment holding the password.
+            $baseUrl = "https://user:12{$character}l0gin-secret@gateway.example.test";
+            // As Guzzle 7 words a refused connection, the host, port and URL all quoted.
+            $handler = static function (RequestInterface $request): PromiseInterface {
+                return Create::rejectionFor(new ConnectException(
+                    'cURL error 7: Failed to connect to user port 12 for ' . $request->getUri(),
+                    $request,
+                ));
+            };
+            $client = new Client(new Options(
+                apiKey: 'k3y-secret',
+                baseUrl: $baseUrl,
+                retries: 1,
+                httpClient: new GuzzleClient(['handler' => HandlerStack::create($handler)]),
+            ));
+            foreach ([
+                'lookup' => static fn () => $client->lookup('9.9.9.9'),
+                'lookupAsn' => static fn () => $client->lookupAsn(1),
+                'lookupDomain' => static fn () => $client->lookupDomain('example.com'),
+                'myIp' => static fn () => $client->myIp(),
+                'myEntitlement' => static fn () => $client->myEntitlement(),
+                'lookupBatch' => static fn () => throw $client->lookupBatch(['9.9.9.9'])['9.9.9.9'],
+                'list' => static fn () => $client->database->list(),
+                'downloadUrl' => static fn () => $client->database->downloadUrl('bogon_ip_v1', 'csvgz'),
+                'oauth metadata' => static fn () => $client->oauth->metadata(),
+                'revoke' => static fn () => $client->oauth->revoke('cid', 't0ken-secret'),
+            ] as $name => $call) {
+                $e = self::failure($call);
+                self::assertSame(ErrorKind::Network, $e->kind, "{$character} {$name}");
+                $shown = self::dumps($e) + ['(string)' => (string) $e];
+                self::assertHidden("{$character} {$name}", $shown);
+                foreach ($shown as $form => $text) {
+                    self::assertStringNotContainsString('port 12', $text, "{$character} {$name} {$form}");
+                }
+            }
+        }
+    }
+
+    // The same, through Guzzle's own transport: cURL quotes the URL in what it says of a failure.
+    public function testAPasswordPastTheHostIsNotInCurlsAccountOfAFailure(): void
+    {
+        $client = new Client(new Options(baseUrl: 'http://127.0.0.1:1/l0gin-secret@gateway', retries: 0));
+        $e = self::failure(static fn () => $client->lookup('9.9.9.9'));
+
+        self::assertSame(ErrorKind::Network, $e->kind);
+        self::assertHidden('curl', self::dumps($e) + ['(string)' => (string) $e]);
+    }
+
+    public function testAnAtInABaseUrlsPathIsStillUsed(): void
+    {
+        $stub = new Stub(['/@v1/9.9.9.9' => [
+            ['status' => 401, 'body' => ['error' => 'unknown API key']],
+        ]]);
+        $client = new Client(new Options(baseUrl: 'https://gateway.example.test/@v1', httpClient: $stub->client));
+
+        $e = self::failure(static fn () => $client->lookup('9.9.9.9'));
+
+        self::assertSame(['/@v1/9.9.9.9'], $stub->calls);
+        self::assertSame('unknown API key', $e->getMessage(), 'what the server says is kept');
+        self::assertStringStartsWith(
+            'https://gateway.example.test/@v1/oauth/authorize?',
+            $client->oauth->authorizationUrl('cid', 'https://app.example.test/cb', 'challenge'),
+        );
+    }
+
     // Sensitive, so the trace holds nothing of this test's own: its closures carry the stub, and with
     // it the very text each assertion looks for.
     private static function failure(#[\SensitiveParameter] callable $call): InternetDataException
