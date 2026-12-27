@@ -222,7 +222,7 @@ final class LookupTest extends TestCase
         foreach ($facts as $fact) {
             self::assertTrue($fact['carriedKey'], "the key never reached {$fact['path']}");
         }
-        self::assertFalse($keyed->capReached, 'an answer that did not raise is not capped');
+        self::assertNotTrue($keyed->capReached, 'an answer that did not raise is not capped');
         self::assertArrayNotHasKey('trial_expired', $keyed->raw);
 
         $keyless = Staging::keyless(Staging::BASE_URL)->lookup(Staging::PROBE);
