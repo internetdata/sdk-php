@@ -63,9 +63,9 @@ $domain->dns->mx;        // the records themselves, on a paid plan
 $domain->web->title;     // its home page's title, on a paid plan that includes it
 ```
 
-A paid plan also adds, by its tier, the network behind each of its addresses (`hosting`), the other domains on its first IPv4 address (`reverseIp`), the domains using it as their nameserver or mail server (`reverseNs`, `reverseMx`), the company IP Company names by it (`company`), and the domains whose home pages redirect or link to it (`redirects`, `backlinks`). Each is absent on a plan that does not include it. `reverseIp` replaces `cohostedDomains`, which is deprecated and served beside it until the next major version.
+A paid plan also adds, by its tier, the network behind each of its addresses (`hosting`), the other domains on its first IPv4 address (`reverseIp`), the domains using it as their nameserver or mail server (`reverseNs`, `reverseMx`), the company IP Company names by it (`company`), and the domains whose home pages redirect or link to it (`redirects`, `backlinks`). Each is absent on a plan that does not include it.
 
-An address's answer carries its `reverseIp` and an AS's its `reverseAsn`, each replacing the deprecated `hostedDomains` the same way.
+An address's answer carries its `reverseIp` and an AS's its `reverseAsn`.
 
 Unlike an address, an AS or a domain is never cached and has no batch. `lookup` takes an IP address alone, and refuses anything else as a `bad_request` before sending it.
 
@@ -382,7 +382,7 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-The free plan's answer leaves out the address's company and abuse contact, the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags, the detail behind each flag but Tor's and relay's, the AS's type, the city, both Whois records and the hosted domains. A field your key does not include is `null`, which is not the same answer as `false`: `null` means "not in your plan", `false` means "checked, and no". That holds for every member, the eight flags `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent`, `asn->type`, `company` and `abuse` included: none reads `false`, `''` or an empty object when the answer leaves it out. Every answer carries `capReached`, `false` today ([above](#a-spent-quota)).
+The free plan's answer leaves out the address's company and abuse contact, the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags, the detail behind each flag but Tor's and relay's, the AS's type, the city, both Whois records and the hosted domains. A field your key does not include is `null`, which is not the same answer as `false`: `null` means "not in your plan", `false` means "checked, and no". That holds for every member, the eight flags `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent`, `asn->type`, `company` and `abuse` included: none reads `false`, `''` or an empty object when the answer leaves it out.
 
 ```php
 $result->isVpn ?? false;          // when you only want the flag
@@ -391,7 +391,6 @@ $result->isCarrier === null;      // on the free plan: null, never false
 $result->company === null;        // on the free plan: no company object
 $result->asn->type;               // null on the free plan, never ''
 $result->location->city;          // null on the free plan, never ''
-$result->capReached === false;    // every answer
 ```
 
 ## Other Libraries
