@@ -2,6 +2,19 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 3.10.0 - 2026-12-28
+
+### Features
+
+- Take API spec 2026.12.27.2: a proxy's match says how the address matched ([`6697d2d`](https://github.com/internetdata/sdk-php/commit/6697d2d18bed7525055b312bd5b996cd7f89aeff))
+
+### Fixes
+
+- Keep very long batch lines from failing the addresses sent with them ([`413e4a7`](https://github.com/internetdata/sdk-php/commit/413e4a713c78c0e323c072d3960b26a3c6673a8f))
+- Refuse a base URL whose host every request would fail on ([`79b04a4`](https://github.com/internetdata/sdk-php/commit/79b04a476bc45bc13b572777d2f76fcc7751a170))
+- Refuse a download redirect that is no whole http or https URL ([`0311fb6`](https://github.com/internetdata/sdk-php/commit/0311fb681661c67fabd01edefecf66e91cb34895))
+- Middleware: recognize five more crawlers ([`f87e5b4`](https://github.com/internetdata/sdk-php/commit/f87e5b4f0dac37779cb2fb427aba7f555408ac69))
+
 ## 3.9.1 - 2026-12-27
 
 ### Fixes
