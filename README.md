@@ -46,6 +46,8 @@ $result->bot->agents;          // ['Googlebot'] for a crawler's address, on a pa
 
 `isIspproxy` and `ispproxy` are paid members too, absent on a plan that does not include them: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy. `ispproxy` names the `provider`, the `firstSeen` and `lastSeen` days and a `confidence` of `high`, `medium` or `low`.
 
+On `resproxy` and `mobproxy`, `match` says how the address matched: `address`, this address itself, or `block`, another address in its IPv6 /64, where the rest of the row is the /64's over 7 days.
+
 `isPlace` is a paid flag, on a paid plan: the address's range serves a place, such as an airport, a hotel or a campus, and it is `null` on a plan without it. `place` is its row, on a paid plan that includes it: the `category`, `name`, `brand`, `city`, `region`, `country`, `iata` and `confidence`, and the place's `latitude` and `longitude`, with `coordPrecision` saying what they point at: the place, its street address, or the center of its postal code or city. A point the answer does not carry reads `null`, never `0.0`.
 
 ### An AS or a domain

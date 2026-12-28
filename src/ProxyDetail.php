@@ -8,10 +8,10 @@ use InternetData\Internal\Model\ProxyDetail as WireProxyDetail;
 
 /**
  * A row of Residential Proxy IP, Datacenter Proxy IP or Mobile Proxy IP, each measured over a
- * rolling 90-day window.
+ * rolling 90-day window. Where `match` is `block`, the row is the address's IPv6 /64 over 7 days.
  *
- * Every property is set when the object is populated; the whole object is EMPTY (`isEmpty()`) when
- * its flag is false.
+ * Every property is set when the object is populated, `match` on the residential and mobile proxy
+ * details alone; the whole object is EMPTY (`isEmpty()`) when its flag is false.
  */
 final class ProxyDetail
 {
@@ -30,6 +30,12 @@ final class ProxyDetail
         public readonly ?int $hitsDaysPct = null,
         /** How many pools it was seen in. */
         public readonly ?int $providersNum = null,
+        /**
+         * How the address matched: `address` (this address itself) or `block` (another address in
+         * its IPv6 /64). On the residential and mobile proxy details only. A value the API adds
+         * reads as served.
+         */
+        public readonly ?string $match = null,
     ) {
     }
 
@@ -38,7 +44,7 @@ final class ProxyDetail
     {
         return $this->provider === null && $this->providerName === null && $this->firstSeen === null
             && $this->lastSeen === null && $this->hits === null && $this->hitsDaysPct === null
-            && $this->providersNum === null;
+            && $this->providersNum === null && $this->match === null;
     }
 
     /** @internal */
@@ -52,6 +58,7 @@ final class ProxyDetail
             hits: $w->getHits(),
             hitsDaysPct: $w->getHitsDaysPct(),
             providersNum: $w->getProvidersNum(),
+            match: $w->getMatch(),
         );
     }
 }
