@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 3.10.1 - 2026-12-29
+
+### Fixes
+
+- Middleware: read a client address written with its port ([`4f6df21`](https://github.com/internetdata/sdk-php/commit/4f6df216891d2c38f464e9eb712a56ac2a414f64))
+- Refuse a base URL whose password holds a raw /, ? or # ([`c21fd48`](https://github.com/internetdata/sdk-php/commit/c21fd485d30010cf46b36dae750a356f7b2af18d))
+- Refuse an @ in the path of a base URL that names a port and no login ([`3d9f7af`](https://github.com/internetdata/sdk-php/commit/3d9f7af5a1751fa158092082da5852644014a52e))
+- Send a batch's user agents as an object when a line is a whole number ([`34674a9`](https://github.com/internetdata/sdk-php/commit/34674a962bbd235fe5690900b3c729b96ef600f5))
+- Middleware: recognize three more crawlers ([`aba2fc7`](https://github.com/internetdata/sdk-php/commit/aba2fc77941de963684a356980e2a6ebb9181c6c))
+
 ## 3.10.0 - 2026-12-28
 
 ### Features
