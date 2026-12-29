@@ -181,13 +181,13 @@ final class SecretsTest extends TestCase
 
     public function testAPasswordPastTheHostIsInNoFailure(): void
     {
-        // Read as the host `user`, port 12, then a path holding the password. A dotless name after
-        // the `@` reads as a path's own, so this one is not refused.
-        $baseUrl = 'https://user:12/l0gin-secret/@gateway';
+        // A segment that reads as no host is taken as a path's own, and may still be what followed
+        // a `/` in a login, so nothing said of such a URL is kept.
+        $baseUrl = 'https://gateway.example.test/@l0gin-secret';
         // As Guzzle 7 words a refused connection, the host, port and URL all quoted.
         $handler = static function (RequestInterface $request): PromiseInterface {
             return Create::rejectionFor(new ConnectException(
-                'cURL error 7: Failed to connect to user port 12 for ' . $request->getUri(),
+                'cURL error 7: Failed to connect to gateway port 443 for ' . $request->getUri(),
                 $request,
             ));
         };
@@ -214,7 +214,7 @@ final class SecretsTest extends TestCase
             $shown = self::dumps($e) + ['(string)' => (string) $e];
             self::assertHidden($name, $shown);
             foreach ($shown as $form => $text) {
-                self::assertStringNotContainsString('port 12', $text, "{$name} {$form}");
+                self::assertStringNotContainsString('port 443', $text, "{$name} {$form}");
             }
         }
     }
@@ -222,7 +222,7 @@ final class SecretsTest extends TestCase
     // The same, through Guzzle's own transport: cURL quotes the URL in what it says of a failure.
     public function testAPasswordPastTheHostIsNotInCurlsAccountOfAFailure(): void
     {
-        $client = new Client(new Options(baseUrl: 'http://127.0.0.1:1/l0gin-secret/@gateway', retries: 0));
+        $client = new Client(new Options(baseUrl: 'http://u@127.0.0.1:1/@l0gin-secret', retries: 0));
         $e = self::failure(static fn () => $client->lookup('9.9.9.9'));
 
         self::assertSame(ErrorKind::Network, $e->kind);

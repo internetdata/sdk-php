@@ -158,7 +158,8 @@ final class Client
 
     // A password holding a raw `/`, `?` or `#` ends the host early: `https://name:123/rest@host` is the
     // host `name`, port 123, and the key would go there. So an `@` past the host is taken only where it
-    // starts a path segment that reads as no host, and in the first segment only after a host with no port.
+    // starts a path segment that reads as no host, and never after a port with no login before it, which
+    // is how a login cut short reads.
     private static function hostEndsEarly(#[\SensitiveParameter] string $baseUrl): bool
     {
         preg_match('~\A(?:(?:[a-z][a-z0-9+.-]*:)?//)?([^/?#]*)([^?#]*)(.*)\z~is', $baseUrl, $m);
@@ -166,11 +167,10 @@ final class Client
         if (str_contains($rest, '@')) {
             return true;
         }
-        $at = strrpos($authority, '@');
-        $namesPort = preg_match('/:[^\]]*\z/', $at === false ? $authority : substr($authority, $at + 1)) === 1;
-        foreach (array_slice(explode('/', $path), 1) as $i => $segment) {
+        $portAlone = !str_contains($authority, '@') && preg_match('/:[^\]]*\z/', $authority) === 1;
+        foreach (explode('/', $path) as $segment) {
             if (str_contains($segment, '@')
-                && ($segment[0] !== '@' || strpbrk(substr($segment, 1), '@.:') !== false || ($i === 0 && $namesPort))) {
+                && ($portAlone || $segment[0] !== '@' || strpbrk(substr($segment, 1), '@.:') !== false)) {
                 return true;
             }
         }

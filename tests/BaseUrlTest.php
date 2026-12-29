@@ -89,6 +89,8 @@ final class BaseUrlTest extends TestCase
             'https://alice:/@localhost',
             'https://alice:123/456@localhost',
             'https://alice:123/456/@api:8443',
+            'https://alice:123/456/@gateway',
+            'http://localhost:8080/v1/@edge',
         ] as $baseUrl) {
             foreach ([
                 'client' => static fn () => new Client(new Options(apiKey: 'k', baseUrl: $baseUrl)),
