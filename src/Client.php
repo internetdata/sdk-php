@@ -147,7 +147,33 @@ final class Client
         if (!$usable) {
             throw new InvalidArgumentException('baseUrl is not an http or https URL with a host');
         }
+        if (self::hostEndsEarly($baseUrl)) {
+            throw new InvalidArgumentException(
+                'baseUrl has an @ past its host: percent-encode a /, ? or # in a password, and an @ in a path as %40'
+            );
+        }
         return $baseUrl;
+    }
+
+    // A password holding a raw `/`, `?` or `#` ends the host early: `https://name:123/rest@host` is the
+    // host `name`, port 123, and the key would go there. So an `@` past the host is taken only where it
+    // starts a path segment that reads as no host, and in the first segment only after a host with no port.
+    private static function hostEndsEarly(#[\SensitiveParameter] string $baseUrl): bool
+    {
+        preg_match('~\A(?:(?:[a-z][a-z0-9+.-]*:)?//)?([^/?#]*)([^?#]*)(.*)\z~is', $baseUrl, $m);
+        [, $authority, $path, $rest] = $m;
+        if (str_contains($rest, '@')) {
+            return true;
+        }
+        $at = strrpos($authority, '@');
+        $namesPort = preg_match('/:[^\]]*\z/', $at === false ? $authority : substr($authority, $at + 1)) === 1;
+        foreach (array_slice(explode('/', $path), 1) as $i => $segment) {
+            if (str_contains($segment, '@')
+                && ($segment[0] !== '@' || strpbrk(substr($segment, 1), '@.:') !== false || ($i === 0 && $namesPort))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // Whether Guzzle's own handlers send to a host. They parse the ones refused here and then fail
