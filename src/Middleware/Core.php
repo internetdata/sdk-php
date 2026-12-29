@@ -33,6 +33,8 @@ final class Core
     private const AGENTS_MAX_BYTES = 4_000_000;
     /** The most bytes of an agent the API reads, and so the most that is sent. */
     private const AGENT_BYTES = 1024;
+    /** Longer than any address with its brackets, zone and port: a visitor can write megabytes. */
+    private const PORTED_BYTES = 128;
     /** How often each line about a failed lookup is logged, in seconds. */
     private const LOG_SECONDS = 60;
     /** The keys of the last line of each kind in the client's PSR-16 store: each is a clock of its own. */
@@ -148,7 +150,7 @@ final class Core
         if ($this->options->skip !== null && ($this->options->skip)($request) === true) {
             return null;
         }
-        $ip = trim(($this->selector)($request) ?? '');
+        $ip = self::withoutPort(trim(($this->selector)($request) ?? ''));
         if ($ip === '') {
             $this->warn(
                 'could not resolve a client address from this request; pass an ipSelector '
@@ -287,6 +289,20 @@ final class Core
         }
         $this->remember($ip, $expires, $known);
         return $claim;
+    }
+
+    /**
+     * An address without the port and brackets a proxy may write round it, and anything else as
+     * given. A bare IPv6 address has colons of its own, so it is never cut.
+     */
+    private static function withoutPort(string $ip): string
+    {
+        if (strlen($ip) > self::PORTED_BYTES
+            || preg_match('/\A(?:\[([^\]]*)\](?::[0-9]{1,5})?|([0-9.]+):[0-9]{1,5})\z/', $ip, $m) !== 1) {
+            return $ip;
+        }
+        [$bare, $family] = isset($m[2]) ? [$m[2], FILTER_FLAG_IPV4] : [$m[1], FILTER_FLAG_IPV6];
+        return filter_var(Bogon::unzoned($bare), FILTER_VALIDATE_IP, $family) === false ? $ip : Bogon::unmapped($bare);
     }
 
     /** A public address's canonical text, or null: only a public address is ever judged. */
