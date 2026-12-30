@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Exception;
 use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\NetworkException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use Psr\Http\Message\ResponseInterface;
@@ -189,8 +190,9 @@ final class Errors
     }
 
     /**
-     * What stands under a rebuilt failure: a connection failure keeps its class and a request with
-     * no headers, and anything else its class by name. Neither holds a login or a query.
+     * What stands under a rebuilt failure: a connection failure keeps its class, curl's error number
+     * where Guzzle carries one, and a request with no headers, and anything else its class by name.
+     * Neither holds a login or a query.
      */
     private static function cause(#[\SensitiveParameter] ?Throwable $previous): ?Throwable
     {
@@ -198,13 +200,21 @@ final class Errors
             return null;
         }
         $message = (string) preg_replace(self::URL_QUERY, '', self::withoutLogin($previous->getMessage()));
-        if (!$previous instanceof ConnectException) {
+        // Guzzle 7 raises every connection failure as a ConnectException, and Guzzle 8 some, such as a
+        // server that never answers, as a NetworkException beside it.
+        if (!$previous instanceof ConnectException && !$previous instanceof NetworkException) {
             return new RuntimeException(sprintf('%s: %s', $previous::class, $message));
         }
         $request = $previous->getRequest();
-        return new ConnectException(
+        // Guzzle's own classes take these arguments; another's subclass may not.
+        $class = str_starts_with($previous::class, 'GuzzleHttp\\') ? $previous::class : ConnectException::class;
+        $context = method_exists($previous, 'getHandlerContext') ? $previous->getHandlerContext() : [];
+        // The fourth argument is Guzzle 7's handler context, which Guzzle 8 has none of.
+        return new $class(
             $message,
             new Request($request->getMethod(), $request->getUri()->withUserInfo('')->withQuery('')),
+            null,
+            array_intersect_key($context, ['errno' => null]),
         );
     }
 

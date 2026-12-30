@@ -6,6 +6,9 @@ namespace InternetData\Tests;
 
 use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\ConnectTimeoutException;
+use GuzzleHttp\Exception\NetworkException;
+use GuzzleHttp\Exception\NetworkTimeoutException;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Promise\PromiseInterface;
@@ -178,6 +181,40 @@ final class SecretsTest extends TestCase
                     }
                 }
             }
+        }
+    }
+
+    public function testAConnectionFailuresCauseKeepsItsClassAndCurlsErrorNumber(): void
+    {
+        // Guzzle 8 names a timed-out connect or a silent server by class, Guzzle 7 by curl's number.
+        $classes = class_exists(NetworkException::class) ? [
+            ConnectException::class,
+            ConnectTimeoutException::class,
+            NetworkException::class,
+            NetworkTimeoutException::class,
+        ] : [ConnectException::class];
+        foreach ($classes as $class) {
+            $handler = static fn (RequestInterface $request): PromiseInterface => Create::rejectionFor(
+                new $class('cURL error 28: timed out for ' . $request->getUri(), $request, null, [
+                    'errno' => 28,
+                    'url' => 's1gnature',
+                ]),
+            );
+            $client = new Client(new Options(
+                apiKey: 'k3y-secret',
+                baseUrl: 'https://user:l0gin-secret@gateway.example.test',
+                retries: 0,
+                httpClient: new GuzzleClient(['handler' => HandlerStack::create($handler)]),
+            ));
+
+            $e = self::failure(static fn () => $client->lookup('9.9.9.9'));
+
+            $cause = $e->getPrevious();
+            self::assertSame($class, $cause === null ? null : $cause::class);
+            if (method_exists($cause, 'getHandlerContext')) {
+                self::assertSame(['errno' => 28], $cause->getHandlerContext());
+            }
+            self::assertHidden($class, self::dumps($e) + ['(string)' => (string) $e]);
         }
     }
 
