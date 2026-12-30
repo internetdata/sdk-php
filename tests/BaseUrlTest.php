@@ -91,6 +91,19 @@ final class BaseUrlTest extends TestCase
             'https://alice:123/456/@api:8443',
             'https://alice:123/456/@gateway',
             'http://localhost:8080/v1/@edge',
+            // No `@` past the host is taken, whatever its path reads as.
+            'https://gateway.example.test/@v1',
+            'https://gateway.example.test/v1/@edge',
+            'https://gateway.example.test/a@b',
+            'https://user:pass@gateway.example.test:8443/v1/@edge',
+            'https://[::1]/@v1',
+            'https://gateway.example.test/v1?to=a@b',
+            'https://gateway.example.test#@',
+            'https://alice:p@ss/w@gateway.example.test',
+            // The password `p@123/@gw`: it read as a login and a path, and the key went to the host `123`.
+            'https://alice:p@123/@gw',
+            "https://alice:1\n/456@gateway.example.test",
+            'https://alice:pa\\/ss@gateway.example.test',
         ] as $baseUrl) {
             foreach ([
                 'client' => static fn () => new Client(new Options(apiKey: 'k', baseUrl: $baseUrl)),
@@ -114,14 +127,32 @@ final class BaseUrlTest extends TestCase
         }
         self::assertSame([], $stub->calls);
 
-        foreach ([
-            ...$corpus['accepted'],
-            'https://gateway.example.test/@v1',
-            'https://gateway.example.test/v1/@edge',
-            'https://user:pass@gateway.example.test:8443/v1/@edge',
-            'https://[::1]/@v1',
-        ] as $baseUrl) {
+        foreach ([...$corpus['accepted'], 'https://gateway.example.test/%40v1'] as $baseUrl) {
             new Client(new Options(baseUrl: $baseUrl));
+        }
+    }
+
+    public function testTheRefusalSaysHowToWriteAnAt(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('write an @ as %40');
+
+        new Client(new Options(baseUrl: 'https://gateway.example.test/@v1'));
+    }
+
+    // The host ends at the first `/`, `?` or `#`, so what is before it is a login, whatever it holds.
+    public function testALoginBeforeTheHostIsStillSentToThatHost(): void
+    {
+        foreach (['user:p%40ss', 'user:p@ss', 'user:pa\\ss', "us\ter:pass"] as $login) {
+            $stub = new Stub(['/9.9.9.9' => Stub::ok(Stub::answer('9.9.9.9'))]);
+            $client = new Client(new Options(
+                baseUrl: "https://{$login}@gateway.example.test",
+                httpClient: $stub->client,
+            ));
+
+            $client->lookup('9.9.9.9');
+
+            self::assertSame('gateway.example.test', $stub->requests[0]->getUri()->getHost(), $login);
         }
     }
 

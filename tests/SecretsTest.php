@@ -18,7 +18,6 @@ use InternetData\Middleware\Options as MwOptions;
 use InternetData\Options;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
-use Throwable;
 
 /**
  * What an app sees when it dumps the client or a failure: never the API key, a login in the base
@@ -154,6 +153,8 @@ final class SecretsTest extends TestCase
         foreach ([
             'https://user:l0gin-secret@[x',
             'https://user:l0gin-secret@gateway.example.test:99999',
+            'https://gateway.example.test/@l0gin-secret',
+            'http://u@127.0.0.1:1/@l0gin-secret',
         ] as $baseUrl) {
             foreach ([
                 'client' => static fn () => new Client(new Options(apiKey: 'k3y-secret', baseUrl: $baseUrl)),
@@ -177,73 +178,6 @@ final class SecretsTest extends TestCase
                 }
             }
         }
-    }
-
-    public function testAPasswordPastTheHostIsInNoFailure(): void
-    {
-        // A segment that reads as no host is taken as a path's own, and may still be what followed
-        // a `/` in a login, so nothing said of such a URL is kept.
-        $baseUrl = 'https://gateway.example.test/@l0gin-secret';
-        // As Guzzle 7 words a refused connection, the host, port and URL all quoted.
-        $handler = static function (RequestInterface $request): PromiseInterface {
-            return Create::rejectionFor(new ConnectException(
-                'cURL error 7: Failed to connect to gateway port 443 for ' . $request->getUri(),
-                $request,
-            ));
-        };
-        $client = new Client(new Options(
-            apiKey: 'k3y-secret',
-            baseUrl: $baseUrl,
-            retries: 1,
-            httpClient: new GuzzleClient(['handler' => HandlerStack::create($handler)]),
-        ));
-        foreach ([
-            'lookup' => static fn () => $client->lookup('9.9.9.9'),
-            'lookupAsn' => static fn () => $client->lookupAsn(1),
-            'lookupDomain' => static fn () => $client->lookupDomain('example.com'),
-            'myIp' => static fn () => $client->myIp(),
-            'myEntitlement' => static fn () => $client->myEntitlement(),
-            'lookupBatch' => static fn () => throw $client->lookupBatch(['9.9.9.9'])['9.9.9.9'],
-            'list' => static fn () => $client->database->list(),
-            'downloadUrl' => static fn () => $client->database->downloadUrl('bogon_ip_v1', 'csvgz'),
-            'oauth metadata' => static fn () => $client->oauth->metadata(),
-            'revoke' => static fn () => $client->oauth->revoke('cid', 't0ken-secret'),
-        ] as $name => $call) {
-            $e = self::failure($call);
-            self::assertSame(ErrorKind::Network, $e->kind, $name);
-            $shown = self::dumps($e) + ['(string)' => (string) $e];
-            self::assertHidden($name, $shown);
-            foreach ($shown as $form => $text) {
-                self::assertStringNotContainsString('port 443', $text, "{$name} {$form}");
-            }
-        }
-    }
-
-    // The same, through Guzzle's own transport: cURL quotes the URL in what it says of a failure.
-    public function testAPasswordPastTheHostIsNotInCurlsAccountOfAFailure(): void
-    {
-        $client = new Client(new Options(baseUrl: 'http://u@127.0.0.1:1/@l0gin-secret', retries: 0));
-        $e = self::failure(static fn () => $client->lookup('9.9.9.9'));
-
-        self::assertSame(ErrorKind::Network, $e->kind);
-        self::assertHidden('curl', self::dumps($e) + ['(string)' => (string) $e]);
-    }
-
-    public function testAnAtInABaseUrlsPathIsStillUsed(): void
-    {
-        $stub = new Stub(['/@v1/9.9.9.9' => [
-            ['status' => 401, 'body' => ['error' => 'unknown API key']],
-        ]]);
-        $client = new Client(new Options(baseUrl: 'https://gateway.example.test/@v1', httpClient: $stub->client));
-
-        $e = self::failure(static fn () => $client->lookup('9.9.9.9'));
-
-        self::assertSame(['/@v1/9.9.9.9'], $stub->calls);
-        self::assertSame('unknown API key', $e->getMessage(), 'what the server says is kept');
-        self::assertStringStartsWith(
-            'https://gateway.example.test/@v1/oauth/authorize?',
-            $client->oauth->authorizationUrl('cid', 'https://app.example.test/cb', 'challenge'),
-        );
     }
 
     // Sensitive, so the trace holds nothing of this test's own: its closures carry the stub, and with

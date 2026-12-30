@@ -104,15 +104,7 @@ final class Client
         $http = $options->httpClient ?? new GuzzleClient();
         $this->lookupApi = new LookupApi($http, $config);
         $this->entitlementApi = new WireEntitlementApi($http, $config);
-        $this->transport = new Transport(
-            $http,
-            $options->retries,
-            $options->timeout,
-            ownHttp: $ownHttp,
-            // An `@` past the host is a path's, or ends a password holding a `/`, `?` or `#`, which
-            // Guzzle's account of any failure would quote.
-            hideReasons: str_contains(Errors::baseWithoutLogin($baseUrl), '@'),
-        );
+        $this->transport = new Transport($http, $options->retries, $options->timeout, ownHttp: $ownHttp);
         $this->store = $options->cache ? $options->cacheStore : null;
         $this->cache = match (true) {
             !$options->cache => null,
@@ -148,33 +140,16 @@ final class Client
         if (!$usable) {
             throw new InvalidArgumentException('baseUrl is not an http or https URL with a host');
         }
-        if (self::hostEndsEarly($baseUrl)) {
+        // A password holding a raw `/`, `?` or `#` ends the host early: `https://name:123/rest@host` is the
+        // host `name`, port 123, and the key would go there. So no `@` is taken past the host, which is
+        // where any `//` and everything up to the next of those three ends. Possessive, and refused unless
+        // it matches: without PCRE's JIT a backtracking match gives up on a very long URL.
+        if (preg_match('~\A(?:(?:[a-z][a-z0-9+.-]*+:)?//)?+[^/?#]*+[^@]*+\z~i', $baseUrl) !== 1) {
             throw new InvalidArgumentException(
-                'baseUrl has an @ past its host: percent-encode a /, ? or # in a password, and an @ in a path as %40'
+                'baseUrl has an @ past its host: percent-encode a /, ? or # in a password, and write an @ as %40'
             );
         }
         return $baseUrl;
-    }
-
-    // A password holding a raw `/`, `?` or `#` ends the host early: `https://name:123/rest@host` is the
-    // host `name`, port 123, and the key would go there. So an `@` past the host is taken only where it
-    // starts a path segment that reads as no host, and never after a port with no login before it, which
-    // is how a login cut short reads.
-    private static function hostEndsEarly(#[\SensitiveParameter] string $baseUrl): bool
-    {
-        preg_match('~\A(?:(?:[a-z][a-z0-9+.-]*:)?//)?([^/?#]*)([^?#]*)(.*)\z~is', $baseUrl, $m);
-        [, $authority, $path, $rest] = $m;
-        if (str_contains($rest, '@')) {
-            return true;
-        }
-        $portAlone = !str_contains($authority, '@') && preg_match('/:[^\]]*\z/', $authority) === 1;
-        foreach (explode('/', $path) as $segment) {
-            if (str_contains($segment, '@')
-                && ($portAlone || $segment[0] !== '@' || strpbrk(substr($segment, 1), '@.:') !== false)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     // Whether Guzzle's own handlers send to a host. They parse the ones refused here and then fail

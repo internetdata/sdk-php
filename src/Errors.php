@@ -138,25 +138,6 @@ final class Errors
         return str_contains($shown, '@') ? '(hidden)' : $shown;
     }
 
-    /**
-     * A failure to reach the API with nothing Guzzle said of it, which quotes the URL in its message
-     * and holds it in its request: for a base URL with an `@` past its host, where a password holding
-     * a `/`, `?` or `#` would be shown.
-     */
-    public static function withoutReason(#[\SensitiveParameter] mixed $reason): InternetDataException
-    {
-        if ($reason instanceof InternetDataException) {
-            return $reason;
-        }
-        return new InternetDataException(
-            ErrorKind::Network,
-            sprintf(
-                'the request failed (%s); what it said is left out, since the base URL has an @ after its host',
-                get_debug_type($reason),
-            ),
-        );
-    }
-
     /** A message naming a URL, without the user and password in it. */
     public static function withoutLogin(#[\SensitiveParameter] string $text): string
     {

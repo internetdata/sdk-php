@@ -26,7 +26,8 @@ final class Options
         public readonly ?string $apiKey = null,
         /**
          * Where the API is. `new Client` refuses one no request can be sent to, and one with an `@`
-         * past its host: percent-encode a `/`, `?` or `#` in a password, and an `@` in a path as `%40`.
+         * past its host, its path included: percent-encode a `/`, `?` or `#` in a password, and write
+         * any other `@` as `%40`.
          */
         #[\SensitiveParameter]
         public readonly string $baseUrl = Client::DEFAULT_BASE_URL,

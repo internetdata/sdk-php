@@ -55,8 +55,6 @@ final class Transport
         private readonly float $timeout,
         /** Whether `$http` is the client this SDK built, on Guzzle's own default handler. */
         private readonly bool $ownHttp = false,
-        /** Whether what Guzzle says of a failure may quote a password, and so is left out. */
-        private readonly bool $hideReasons = false,
     ) {
     }
 
@@ -483,7 +481,7 @@ final class Transport
             function (mixed $reason) use (
                 $request, $left, $attempt, $extraOptions, $classify, $read,
             ): PromiseInterface {
-                $error = $this->hideReasons ? Errors::withoutReason($reason) : Errors::coerce($reason);
+                $error = Errors::coerce($reason);
                 if ($left <= 0 || !$error->isRetryable()) {
                     throw $error;
                 }
