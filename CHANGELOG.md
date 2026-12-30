@@ -2,6 +2,17 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 3.10.2 - 2026-12-30
+
+### Fixes
+
+- Refuse every unencoded @ after a base URL's host ([`8e5ab2e`](https://github.com/internetdata/sdk-php/commit/8e5ab2e67e9c75d31b6c5b92ee56269a058fadea))
+- Options written as JSON show neither the API key nor a base URL's login ([`628905f`](https://github.com/internetdata/sdk-php/commit/628905fab97f08ae65bbf665ebb779d8d114ebd3))
+- Keep a connection failure's class and error number ([`fb2f475`](https://github.com/internetdata/sdk-php/commit/fb2f47558b5339721ab59946879995caabbb9366))
+- Keep the error number of a refused certificate or a reset connection on Guzzle 7 ([`7ed6c21`](https://github.com/internetdata/sdk-php/commit/7ed6c215c4b0e63d457ec29c9ddc3bfa15cc6d1a))
+- Take the published spec of 2026-12-29: new words for a low ISP proxy confidence ([`1b34d05`](https://github.com/internetdata/sdk-php/commit/1b34d0554e999dd5d2c8a71d629dec592d70db45))
+- Middleware: recognize more crawlers ([`3a4f772`](https://github.com/internetdata/sdk-php/commit/3a4f7724c363bd8cc0558c03fb6ed4c8c89f7f79))
+
 ## 3.10.1 - 2026-12-29
 
 ### Fixes
