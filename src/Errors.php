@@ -9,8 +9,10 @@ use DateTimeZone;
 use Exception;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\NetworkException;
+use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
+use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
 use Throwable;
@@ -200,22 +202,28 @@ final class Errors
             return null;
         }
         $message = (string) preg_replace(self::URL_QUERY, '', self::withoutLogin($previous->getMessage()));
-        // Guzzle 7 raises every connection failure as a ConnectException, and Guzzle 8 some, such as a
-        // server that never answers, as a NetworkException beside it.
-        if (!$previous instanceof ConnectException && !$previous instanceof NetworkException) {
-            return new RuntimeException(sprintf('%s: %s', $previous::class, $message));
-        }
-        $request = $previous->getRequest();
-        // Guzzle's own classes take these arguments; another's subclass may not.
-        $class = str_starts_with($previous::class, 'GuzzleHttp\\') ? $previous::class : ConnectException::class;
+        // Guzzle 7's handler context, which Guzzle 8 has none of. Only curl's number is kept of it.
         $context = method_exists($previous, 'getHandlerContext') ? $previous->getHandlerContext() : [];
-        // The fourth argument is Guzzle 7's handler context, which Guzzle 8 has none of.
-        return new $class(
-            $message,
-            new Request($request->getMethod(), $request->getUri()->withUserInfo('')->withQuery('')),
-            null,
-            array_intersect_key($context, ['errno' => null]),
-        );
+        $errno = array_intersect_key($context, ['errno' => null]);
+        // Guzzle 8 raises some connection failures, such as a server that never answers, as a
+        // NetworkException beside ConnectException.
+        if ($previous instanceof ConnectException || $previous instanceof NetworkException) {
+            // Guzzle's own classes take these arguments; another's subclass may not.
+            $class = str_starts_with($previous::class, 'GuzzleHttp\\') ? $previous::class : ConnectException::class;
+            return new $class($message, self::bareRequest($previous->getRequest()), null, $errno);
+        }
+        // Guzzle 7 raises a refused certificate, a reset connection or an unknown proxy as a
+        // RequestException with no response.
+        if ($previous instanceof RequestException && $errno !== [] && $previous->getResponse() === null) {
+            return new RequestException($message, self::bareRequest($previous->getRequest()), null, null, $errno);
+        }
+        return new RuntimeException(sprintf('%s: %s', $previous::class, $message));
+    }
+
+    /** A request's method and URL alone: no header, login or query. */
+    private static function bareRequest(#[\SensitiveParameter] RequestInterface $request): Request
+    {
+        return new Request($request->getMethod(), $request->getUri()->withUserInfo('')->withQuery(''));
     }
 
     // The two APIs behind this host answer with different envelopes: the lookups
