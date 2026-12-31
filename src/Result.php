@@ -91,7 +91,7 @@ final class Result
         public readonly ?bool $isDnsResolver = null,
         /** In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On a paid plan. */
         public readonly ?bool $isBittorrent = null,
-        /** VPN IP's row, empty when `isVpn` is false. On a paid plan. */
+        /** VPN IP's row, empty when `isVpn` is false. On a paid plan; its `confidence` on the max tier. */
         public readonly ?ClassDetail $vpn = null,
         /** Residential Proxy IP's row, empty when `isResproxy` is false. On a paid plan. */
         public readonly ?ProxyDetail $resproxy = null,
