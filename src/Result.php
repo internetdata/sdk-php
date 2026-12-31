@@ -83,7 +83,11 @@ final class Result
         public readonly ?bool $isSmtp = null,
         /** In Web IP: a web server answered here on port 80 or 443. On a paid plan. */
         public readonly ?bool $isWeb = null,
-        /** In DNS Resolver IP: an open DNS resolver answered here. On a paid plan. */
+        /**
+         * In DNS Resolver IP: a DNS server answered here, which may be a name server that answers for its own
+         * domains alone. One that looks up names for anybody has both `recursion_available` and
+         * `answer_correct` true in `dnsResolver`. On a paid plan.
+         */
         public readonly ?bool $isDnsResolver = null,
         /** In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On a paid plan. */
         public readonly ?bool $isBittorrent = null,

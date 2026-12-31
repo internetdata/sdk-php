@@ -7,7 +7,7 @@ namespace InternetData;
 use InternetData\Internal\Model\DnsResolverDetail as WireDnsResolverDetail;
 
 /**
- * DNS Resolver IP's row for the address: the open resolver that answered there.
+ * DNS Resolver IP's row for the address: the DNS server that answered there.
  *
  * Every property is set when the object is populated; the whole object is EMPTY (`isEmpty()`) when
  * its flag is false.
