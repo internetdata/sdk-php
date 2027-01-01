@@ -80,13 +80,13 @@ NAMES="${NAMES},databaseChecksumV2_200_response=ChecksumsResponse"
 rm -rf .gen
 mkdir -p .gen
 
-# PyYAML reads the pin. Only this copy leaves out the retired lookup fields.
-python3 scripts/generator_input.py <spec/openapi.yaml >.gen/openapi.json
+# Only the generator's copy leaves out the retired lookup fields.
+python3 scripts/generator_input.py <spec/openapi.yaml >.gen/openapi.yaml
 
 docker run --rm \
     -v "$PWD/.gen:/out" \
     "$GENERATOR_IMAGE" generate \
-    -i /out/openapi.json \
+    -i /out/openapi.yaml \
     -g php-nextgen \
     -o /out \
     --global-property "$SELECT" \

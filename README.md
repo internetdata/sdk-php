@@ -410,7 +410,11 @@ For domains on an address or AS, replace `hostedDomains` with `reverseIp` or `re
 
 Remove checks for `capReached` and catches for `CapReachedException`. [Handle a spent quota](#a-spent-quota) with `ErrorKind::QuotaExceeded`. Every successful lookup you cache now keeps the lifetime you configured.
 
-If you set a positive `depth` for `X-Forwarded-For`, check that it matches your proxy count. When the header is missing or shorter than `depth`, the middleware checks the connection's own address and logs a warning. A depth that's too high can make every visitor look like your proxy.
+For `X-Forwarded-For`, set `depth` to the number of trusted proxies that add an address. Send a request without that header through your proxies and count the addresses your app receives. Keep visitors from reaching your app around those proxies.
+
+With a positive `depth`, a missing or shorter header makes the middleware use the connection's own address and log a warning. A depth that's too high can make your proxy look like the visitor. If the visitor supplies enough extra entries, the middleware can use an address they chose without warning.
+
+For a custom middleware adapter, pass `connectionIp` to `RequestView`. It should read the peer directly, for example `fn () => $request->server->get('REMOTE_ADDR')`. If there is no peer, pass `fn () => null`. Omitting the callback uses `frameworkIp` for compatibility, which can return a forwarded address. The Laravel and Symfony adapters already pass the peer.
 
 ## Other Libraries
 
