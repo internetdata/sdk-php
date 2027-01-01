@@ -2,6 +2,18 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 3.10.3 - 2027-01-01
+
+### Fixes
+
+- Reject backslashes and control characters before a base URL's path ([`bf76479`](https://github.com/internetdata/sdk-php/commit/bf764790f2e801f4cef317ae7bbaf553f9b6edd6))
+- Hide sign-in secrets in var_dump and print_r ([`38cb6e5`](https://github.com/internetdata/sdk-php/commit/38cb6e5f302629c65c1230e9c79736eb11df6a4d))
+- Ignore empty alternatives and reject malformed block conditions at setup ([`42c12d5`](https://github.com/internetdata/sdk-php/commit/42c12d5a7ec4ab239c714ee261eea6df2f75f456))
+- Keep the other batch results when one error is unreadable ([`758c68a`](https://github.com/internetdata/sdk-php/commit/758c68aeb831510d119d87fc5918dacddb57d993))
+- Treat a Retry-After beyond PHP_INT_MAX as a spent quota ([`97ce994`](https://github.com/internetdata/sdk-php/commit/97ce994f236f0335c9a029c98a41757bbf4f1925))
+- Middleware: recognize three more crawlers ([`36b3c39`](https://github.com/internetdata/sdk-php/commit/36b3c39291128e94a0ce38a7c3af7842a6c95b27))
+- Recognize more crawlers when allowBots is enabled ([`492831e`](https://github.com/internetdata/sdk-php/commit/492831e558143cc37739140273f7ddae4fb8dbfc))
+
 ## 3.10.2 - 2026-12-30
 
 ### Fixes
