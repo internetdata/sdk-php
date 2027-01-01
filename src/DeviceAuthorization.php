@@ -25,4 +25,14 @@ final class DeviceAuthorization
         public readonly ?string $verificationUriComplete = null,
     ) {
     }
+
+    /**
+     * Hide the device code in `var_dump` and `print_r`.
+     *
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return array_merge(get_object_vars($this), ['deviceCode' => '(hidden)']);
+    }
 }
