@@ -28,7 +28,7 @@ final class Options implements JsonSerializable
         /**
          * Where the API is. `new Client` refuses one no request can be sent to, and one with an `@`
          * past its host, its path included: percent-encode a `/`, `?` or `#` in a password, and write
-         * any other `@` as `%40`.
+         * any other `@` as `%40`. Also encode backslashes (`%5C`) and control characters in a login.
          */
         #[\SensitiveParameter]
         public readonly string $baseUrl = Client::DEFAULT_BASE_URL,

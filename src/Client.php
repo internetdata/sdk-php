@@ -140,6 +140,14 @@ final class Client
         if (!$usable) {
             throw new InvalidArgumentException('baseUrl is not an http or https URL with a host');
         }
+        // Guzzle can read a backslash or tab before an @ as part of a login.
+        // A browser may show a different host from the one that would receive the key.
+        if (preg_match('~\A(?:(?:[a-z][a-z0-9+.-]*:)?//)?+[^/?#\\\\\x00-\x1F\x7F]*+[\\\\\x00-\x1F\x7F]~i', $baseUrl) !== 0) {
+            throw new InvalidArgumentException(
+                'baseUrl has a backslash or a control character, such as a tab or a line break, before its path: '
+                . 'in a user name or password write a backslash as %5C',
+            );
+        }
         // A password holding a raw `/`, `?` or `#` ends the host early: `https://name:123/rest@host` is the
         // host `name`, port 123, and the key would go there. So no `@` is taken past the host, which is
         // where any `//` and everything up to the next of those three ends. Possessive, and refused unless
