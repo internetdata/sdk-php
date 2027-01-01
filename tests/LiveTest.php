@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace InternetData\Tests;
 
-use InternetData\CapReachedException;
 use InternetData\Client;
+use InternetData\ErrorKind;
+use InternetData\InternetDataException;
 use InternetData\Options;
 use PHPUnit\Framework\TestCase;
 
@@ -26,7 +27,7 @@ final class LiveTest extends TestCase
 
     public function testALookupWithoutAKeyAnswersTheShapeItPromises(): void
     {
-        $client = new Client();
+        $client = new Client(new Options(retries: 0));
 
         $result = $client->lookup('1.1.1.1');
         self::assertSame('1.1.1.1', $result->ip);
@@ -47,7 +48,7 @@ final class LiveTest extends TestCase
         self::assertTrue($client->lookupDomain('cloudflare.com')->isRegistered);
     }
 
-    public function testAKeyRaisesTheShape(): void
+    public function testAKeyGetsTheFieldsItsTierIncludes(): void
     {
         $key = getenv('INTERNETDATA_API_KEY');
         if ($key === false || $key === '') {
@@ -55,15 +56,24 @@ final class LiveTest extends TestCase
         }
         $client = new Client(new Options(apiKey: $key));
 
-        // A free key past its organization's full answers for the day raises, with the basics.
+        $free = $client->myEntitlement()->plan->tier === 'free';
         try {
             $result = $client->lookup('1.1.1.1');
-        } catch (CapReachedException $e) {
-            self::assertTrue($e->result->capReached);
-            self::assertNull($e->result->isHosting);
+        } catch (InternetDataException $e) {
+            self::assertSame(ErrorKind::QuotaExceeded, $e->kind);
+            self::assertSame(429, $e->status);
             return;
         }
-        self::assertFalse($result->capReached);
+        self::assertSame('1.1.1.1', $result->ip);
+        self::assertSame(13335, $result->asn->asn);
+        self::assertArrayNotHasKey('cap_reached', $result->raw);
+        self::assertNull($result->capReached);
+        if ($free) {
+            self::assertArrayNotHasKey('is_hosting', $result->raw);
+            self::assertNull($result->isHosting);
+            self::assertNull($result->hosting);
+            return;
+        }
         self::assertTrue($result->isHosting);
         self::assertNotNull($result->hosting);
     }
