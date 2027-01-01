@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace InternetData;
 
+use DateTimeImmutable;
 use InternetData\Internal\Model\DnsMxRecord as WireDnsMxRecord;
 
 /**
@@ -17,7 +18,7 @@ final class DnsMxRecord
         /** The mail host. */
         public readonly string $host,
         /** The last day seen. */
-        public readonly string $lastSeen,
+        public readonly DateTimeImmutable $lastSeen,
     ) {
     }
 
@@ -27,7 +28,7 @@ final class DnsMxRecord
         return new self(
             priority: $w->getPriority(),
             host: $w->getHost(),
-            lastSeen: Dates::day($w->getLastSeen()),
+            lastSeen: Dates::required($w->getLastSeen()),
         );
     }
 }

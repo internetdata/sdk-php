@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace InternetData;
 
+use DateTimeImmutable;
 use InternetData\Internal\Model\IspproxyDetail as WireIspproxyDetail;
 
 /**
@@ -24,9 +25,9 @@ final class IspproxyDetail
         /** The name the catalog gives it. */
         public readonly ?string $providerName = null,
         /** The first day the address was listed as an ISP proxy, kept while it stays listed. */
-        public readonly ?string $firstSeen = null,
+        public readonly ?DateTimeImmutable $firstSeen = null,
         /** The last day it was listed, earlier than the newest day once it is no longer listed. */
-        public readonly ?string $lastSeen = null,
+        public readonly ?DateTimeImmutable $lastSeen = null,
         /**
          * How sure we are that the address is an ISP proxy: `high` where we're sure, `medium` where
          * it likely is, and `low` where we're less sure than that. A value the API adds reads as
@@ -49,8 +50,8 @@ final class IspproxyDetail
         return new self(
             provider: $w->getProvider(),
             providerName: $w->getProviderName(),
-            firstSeen: Dates::day($w->getFirstSeen()),
-            lastSeen: Dates::day($w->getLastSeen()),
+            firstSeen: Dates::immutable($w->getFirstSeen()),
+            lastSeen: Dates::immutable($w->getLastSeen()),
             confidence: $w->getConfidence(),
         );
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace InternetData;
 
+use DateTimeImmutable;
 use InternetData\Internal\Model\DnsAddressRecord as WireDnsAddressRecord;
 
 /**
@@ -15,7 +16,7 @@ final class DnsAddressRecord
         /** The address. */
         public readonly string $ip,
         /** The last day the snapshot saw it. */
-        public readonly string $lastSeen,
+        public readonly DateTimeImmutable $lastSeen,
     ) {
     }
 
@@ -24,7 +25,7 @@ final class DnsAddressRecord
     {
         return new self(
             ip: $w->getIp(),
-            lastSeen: Dates::day($w->getLastSeen()),
+            lastSeen: Dates::required($w->getLastSeen()),
         );
     }
 }

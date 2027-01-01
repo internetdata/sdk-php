@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace InternetData;
 
+use DateTimeImmutable;
 use InternetData\Internal\Model\DnsCnameRecord as WireDnsCnameRecord;
 
 /**
@@ -15,7 +16,7 @@ final class DnsCnameRecord
         /** Where it points. */
         public readonly string $target,
         /** The last day seen. */
-        public readonly string $lastSeen,
+        public readonly DateTimeImmutable $lastSeen,
     ) {
     }
 
@@ -24,7 +25,7 @@ final class DnsCnameRecord
     {
         return new self(
             target: $w->getTarget(),
-            lastSeen: Dates::day($w->getLastSeen()),
+            lastSeen: Dates::required($w->getLastSeen()),
         );
     }
 }

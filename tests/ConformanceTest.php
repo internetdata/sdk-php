@@ -784,6 +784,9 @@ final class ConformanceTest extends TestCase
      */
     private static function asWire(mixed $value): mixed
     {
+        if ($value instanceof \DateTimeImmutable) {
+            return $value->format('Y-m-d');
+        }
         if (is_array($value)) {
             return array_map(self::asWire(...), $value);
         }

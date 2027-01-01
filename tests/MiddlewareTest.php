@@ -126,6 +126,21 @@ final class MiddlewareTest extends TestCase
         return new Core($options, self::selectors()->default());
     }
 
+    public function testAConditionCanStillMatchASeenDayByDate(): void
+    {
+        $result = self::client(self::serving(Stub::answer(self::PUBLIC_IP, [
+            'is_vpn' => true,
+            'vpn' => ['last_seen' => '2026-10-19'],
+        ])))->lookup(self::PUBLIC_IP);
+
+        self::assertInstanceOf(\DateTimeImmutable::class, $result->vpn->lastSeen);
+        self::assertTrue(Condition::matches(['vpn' => ['lastSeen' => '2026-10-19']], $result));
+        self::assertFalse(Condition::matches(['vpn' => ['lastSeen' => '2026-10-20']], $result));
+        self::assertSame(['vpn.lastSeen.day'], Condition::missingMembers([
+            'vpn' => ['lastSeen' => ['day' => '2026-10-19']],
+        ], $result));
+    }
+
     public function testAnEntryOfAnAnyOfListThatNamesNothingIsIgnored(): void
     {
         $result = self::client(self::serving(Stub::answer(self::PUBLIC_IP, [

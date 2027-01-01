@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace InternetData\Tests;
 
 use GuzzleHttp\RequestOptions;
+use InternetData\Asn;
 use InternetData\AsnResult;
 use InternetData\Bogon;
 use InternetData\CapReachedException;
@@ -580,9 +581,19 @@ final class LookupTest extends TestCase
         }
     }
 
+    public function testAnAsnRequiresTheCountryAndRpkiStatusButMayLackTheType(): void
+    {
+        $asn = new Asn(9009, 'example', 'example.com', '8.8.8.0/24', 'RO', 'valid');
+        self::assertSame('RO', $asn->country);
+        self::assertSame('valid', $asn->rpkiStatus);
+        self::assertNull($asn->type);
+        $this->expectException(\ArgumentCountError::class);
+        new Asn(9009, 'example', 'example.com', '8.8.8.0/24', 'RO');
+    }
+
     /**
      * Every seen day is an RFC 3339 full-date on a day that exists (the spec's
-     * `format: date`, from 2026.11.23), handed back as the string served. One
+     * `format: date`, from 2026.11.23), handed back as DateTimeImmutable. One
      * in any other form is the retried server_error a database date is; the
      * home page's `last_seen`, empty before a crawl, stays a plain string.
      */
@@ -621,7 +632,9 @@ final class LookupTest extends TestCase
             $read = $call(new Client(new Options(cache: false, httpClient: $stub->client)));
             foreach (self::seenDays($body) as $at => $served) {
                 $seen++;
-                self::assertSame($served, self::at($read, $at), "{$path} {$at}: handed back as served");
+                $day = self::at($read, $at);
+                self::assertInstanceOf(\DateTimeImmutable::class, $day, "{$path} {$at}");
+                self::assertSame($served, $day->format('Y-m-d'), "{$path} {$at}: handed back as served");
                 foreach (['x', '2026-02-30', '2026-11-5', ' 2026-11-12', "2026-11-12\n", '2026-11-12T00:00:00Z',
                     '20261112', '2026-W47-1', '+2026-11-12', "2026-11-1\u{0662}", ''] as $bad) {
                     $wrong = self::with(json_decode((string) json_encode($body)), $at, $bad);
@@ -1334,8 +1347,8 @@ final class LookupTest extends TestCase
         self::assertSame('verified', $result->bot->identity);
         self::assertSame('list', $result->bot->verifiedBy);
         self::assertSame('high', $result->bot->confidence);
-        self::assertSame('2026-11-21', $result->bot->firstSeen);
-        self::assertSame('2026-11-22', $result->bot->lastSeen);
+        self::assertSame('2026-11-21', $result->bot->firstSeen?->format('Y-m-d'));
+        self::assertSame('2026-11-22', $result->bot->lastSeen?->format('Y-m-d'));
 
         $free = self::lookupOnce(Stub::answer('66.249.66.2', ['is_bot' => true]));
         self::assertTrue($free->isBot, 'is_bot reads as served');
@@ -1358,8 +1371,8 @@ final class LookupTest extends TestCase
         self::assertFalse($result->ispproxy->isEmpty());
         self::assertSame('proxyco', $result->ispproxy->provider);
         self::assertSame('ProxyCo', $result->ispproxy->providerName);
-        self::assertSame('2026-09-05', $result->ispproxy->firstSeen);
-        self::assertSame('2026-11-20', $result->ispproxy->lastSeen);
+        self::assertSame('2026-09-05', $result->ispproxy->firstSeen?->format('Y-m-d'));
+        self::assertSame('2026-11-20', $result->ispproxy->lastSeen?->format('Y-m-d'));
         self::assertSame('medium', $result->ispproxy->confidence);
         self::assertFalse(property_exists($result->ispproxy, 'hits'), 'an ISP proxy row has no counts');
         self::assertFalse(property_exists($result->ispproxy, 'providersNum'), 'an ISP proxy row has no counts');

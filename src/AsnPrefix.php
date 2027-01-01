@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace InternetData;
 
+use DateTimeImmutable;
 use InternetData\Internal\Model\AsnPrefix as WireAsnPrefix;
 
 /**
@@ -19,7 +20,7 @@ final class AsnPrefix
         /** The announcement's RPKI status. */
         public readonly string $rpkiStatus,
         /** The first day BGP Route saw it. */
-        public readonly string $firstSeen,
+        public readonly DateTimeImmutable $firstSeen,
         /** Where its first address is. */
         public readonly string $country,
         /** IPv4 addresses it covers; 0 for IPv6. */
@@ -40,7 +41,7 @@ final class AsnPrefix
             prefix: $w->getPrefix(),
             peerCount: $w->getPeerCount(),
             rpkiStatus: $w->getRpkiStatus(),
-            firstSeen: Dates::day($w->getFirstSeen()),
+            firstSeen: Dates::required($w->getFirstSeen()),
             country: $w->getCountry(),
             size: $w->getSize(),
             otherOrigins: array_values($w->getOtherOrigins()),

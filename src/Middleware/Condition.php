@@ -187,6 +187,13 @@ final class Condition
         return [$condition];
     }
 
+    /** Conditions still name days as YYYY-MM-DD, including a day inside a web row. */
+    private static function member(object $value, string $name): mixed
+    {
+        $got = property_exists($value, $name) ? $value->{$name} : null;
+        return $got instanceof \DateTimeImmutable ? $got->format('Y-m-d') : $got;
+    }
+
     /**
      * @param array<string, mixed> $condition
      * @param list<string> $missing
@@ -202,7 +209,7 @@ final class Condition
                 continue;
             }
             $path = $prefix . $member;
-            $got = property_exists($value, (string) $member) ? $value->{$member} : null;
+            $got = self::member($value, (string) $member);
             if ($got === null) {
                 if (!in_array($path, $missing, true)) {
                     $missing[] = $path;
@@ -245,7 +252,7 @@ final class Condition
             if (self::constraintCount($want) === 0) {
                 continue;
             }
-            $got = property_exists($value, (string) $member) ? $value->{$member} : null;
+            $got = self::member($value, (string) $member);
             if (!self::matchesValue($want, $got)) {
                 return false;
             }

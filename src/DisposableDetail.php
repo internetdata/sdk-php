@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace InternetData;
 
+use DateTimeImmutable;
 use InternetData\Internal\Model\DisposableDetail as WireDisposableDetail;
 
 /**
@@ -24,9 +25,9 @@ final class DisposableDetail
          */
         public readonly ?array $providers = null,
         /** The first day seen in use. */
-        public readonly ?string $firstSeen = null,
+        public readonly ?DateTimeImmutable $firstSeen = null,
         /** The last day seen in use. */
-        public readonly ?string $lastSeen = null,
+        public readonly ?DateTimeImmutable $lastSeen = null,
     ) {
     }
 
@@ -43,8 +44,8 @@ final class DisposableDetail
         return new self(
             confidence: $w->getConfidence(),
             providers: $w->getProviders() === null ? null : array_values($w->getProviders()),
-            firstSeen: Dates::day($w->getFirstSeen()),
-            lastSeen: Dates::day($w->getLastSeen()),
+            firstSeen: Dates::immutable($w->getFirstSeen()),
+            lastSeen: Dates::immutable($w->getLastSeen()),
         );
     }
 }

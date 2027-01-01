@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace InternetData;
 
+use DateTimeImmutable;
 use InternetData\Internal\Model\PubproxyDetail as WirePubproxyDetail;
 
 /**
@@ -30,7 +31,7 @@ final class PubproxyDetail
         /** How many proxies' traffic left from here. */
         public readonly ?int $numProxies = null,
         /** The last day one was seen. */
-        public readonly ?string $lastSeen = null,
+        public readonly ?DateTimeImmutable $lastSeen = null,
         /** The last day one answered a request, empty when none did. */
         public readonly ?string $lastUsable = null,
     ) {
@@ -53,7 +54,7 @@ final class PubproxyDetail
             protocols: $w->getProtocols() === null ? null : array_values($w->getProtocols()),
             numPorts: $w->getNumPorts(),
             numProxies: $w->getNumProxies(),
-            lastSeen: Dates::day($w->getLastSeen()),
+            lastSeen: Dates::immutable($w->getLastSeen()),
             lastUsable: $w->getLastUsable(),
         );
     }

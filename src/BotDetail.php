@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace InternetData;
 
+use DateTimeImmutable;
 use InternetData\Internal\Model\BotDetail as WireBotDetail;
 
 /**
@@ -43,9 +44,9 @@ final class BotDetail
         /** `high`, `medium` or `low`. */
         public readonly ?string $confidence = null,
         /** The first day the address was seen as such. */
-        public readonly ?string $firstSeen = null,
+        public readonly ?DateTimeImmutable $firstSeen = null,
         /** The last day it was. */
-        public readonly ?string $lastSeen = null,
+        public readonly ?DateTimeImmutable $lastSeen = null,
     ) {
     }
 
@@ -70,8 +71,8 @@ final class BotDetail
             identity: $w->getIdentity(),
             verifiedBy: $w->getVerifiedBy(),
             confidence: $w->getConfidence(),
-            firstSeen: Dates::day($w->getFirstSeen()),
-            lastSeen: Dates::day($w->getLastSeen()),
+            firstSeen: Dates::immutable($w->getFirstSeen()),
+            lastSeen: Dates::immutable($w->getLastSeen()),
         );
     }
 }

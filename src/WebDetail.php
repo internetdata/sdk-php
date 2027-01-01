@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace InternetData;
 
+use DateTimeImmutable;
 use InternetData\Internal\Model\WebDetail as WireWebDetail;
 
 /**
@@ -37,9 +38,9 @@ final class WebDetail
         /** The TLS version negotiated, empty without TLS. */
         public readonly string $tlsVersion,
         /** The first day the port was open. */
-        public readonly string $firstSeen,
+        public readonly DateTimeImmutable $firstSeen,
         /** The last day the port was open. */
-        public readonly string $lastSeen,
+        public readonly DateTimeImmutable $lastSeen,
     ) {
     }
 
@@ -59,8 +60,8 @@ final class WebDetail
             certIssuerDn: $w->getCertIssuerDn(),
             certBrowserTrusted: $w->getCertBrowserTrusted(),
             tlsVersion: $w->getTlsVersion(),
-            firstSeen: Dates::day($w->getFirstSeen()),
-            lastSeen: Dates::day($w->getLastSeen()),
+            firstSeen: Dates::required($w->getFirstSeen()),
+            lastSeen: Dates::required($w->getLastSeen()),
         );
     }
 }

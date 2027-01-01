@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace InternetData;
 
+use DateTimeImmutable;
 use InternetData\Internal\Model\DnsNsRecord as WireDnsNsRecord;
 
 /**
@@ -15,7 +16,7 @@ final class DnsNsRecord
         /** The name server. */
         public readonly string $host,
         /** The last day seen. */
-        public readonly string $lastSeen,
+        public readonly DateTimeImmutable $lastSeen,
     ) {
     }
 
@@ -24,7 +25,7 @@ final class DnsNsRecord
     {
         return new self(
             host: $w->getHost(),
-            lastSeen: Dates::day($w->getLastSeen()),
+            lastSeen: Dates::required($w->getLastSeen()),
         );
     }
 }

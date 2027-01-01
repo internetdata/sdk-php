@@ -418,7 +418,7 @@ final class AnswerTypesTest extends TestCase
 
         $result = $client->lookup('9.9.9.9');
         self::assertSame('M247', $result->vpn?->providerName);
-        self::assertSame('2026-10-19', $result->vpn?->lastSeen);
+        self::assertSame('2026-10-19', $result->vpn?->lastSeen?->format('Y-m-d'));
         self::assertTrue($result->pubproxy?->isEmpty(), 'a detail served as {} stays present');
         self::assertSame(443, $result->web[0]->port ?? null);
         $asn = $client->lookupAsn(9009);

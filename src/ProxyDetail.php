@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace InternetData;
 
+use DateTimeImmutable;
 use InternetData\Internal\Model\ProxyDetail as WireProxyDetail;
 
 /**
@@ -21,9 +22,9 @@ final class ProxyDetail
         /** The name the catalog gives it. */
         public readonly ?string $providerName = null,
         /** The first day of the window the address was seen as an exit. */
-        public readonly ?string $firstSeen = null,
+        public readonly ?DateTimeImmutable $firstSeen = null,
         /** The last day of the window it was seen as an exit. */
-        public readonly ?string $lastSeen = null,
+        public readonly ?DateTimeImmutable $lastSeen = null,
         /** How many times it was seen in the window. */
         public readonly ?int $hits = null,
         /** On what share of the window's days, in percent. */
@@ -53,8 +54,8 @@ final class ProxyDetail
         return new self(
             provider: $w->getProvider(),
             providerName: $w->getProviderName(),
-            firstSeen: Dates::day($w->getFirstSeen()),
-            lastSeen: Dates::day($w->getLastSeen()),
+            firstSeen: Dates::immutable($w->getFirstSeen()),
+            lastSeen: Dates::immutable($w->getLastSeen()),
             hits: $w->getHits(),
             hitsDaysPct: $w->getHitsDaysPct(),
             providersNum: $w->getProvidersNum(),

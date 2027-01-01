@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace InternetData;
 
+use DateTimeImmutable;
 use InternetData\Internal\Model\ClassDetail as WireClassDetail;
 
 /**
@@ -22,7 +23,7 @@ final class ClassDetail
         /** `high`, `medium` or `low`: how sure we are the range is what the flag says. */
         public readonly ?string $confidence = null,
         /** The last day the range was seen as such. */
-        public readonly ?string $lastSeen = null,
+        public readonly ?DateTimeImmutable $lastSeen = null,
     ) {
     }
 
@@ -40,7 +41,7 @@ final class ClassDetail
             provider: $w->getProvider(),
             providerName: $w->getProviderName(),
             confidence: $w->getConfidence(),
-            lastSeen: Dates::day($w->getLastSeen()),
+            lastSeen: Dates::immutable($w->getLastSeen()),
         );
     }
 }

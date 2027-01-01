@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace InternetData;
 
+use DateTimeImmutable;
 use InternetData\Internal\Model\SmtpDetail as WireSmtpDetail;
 
 /**
@@ -22,9 +23,9 @@ final class SmtpDetail
         /** A session was set up. */
         public readonly ?bool $sessionOk = null,
         /** The first day it answered. */
-        public readonly ?string $firstSeen = null,
+        public readonly ?DateTimeImmutable $firstSeen = null,
         /** The last day it answered. */
-        public readonly ?string $lastSeen = null,
+        public readonly ?DateTimeImmutable $lastSeen = null,
     ) {
     }
 
@@ -42,8 +43,8 @@ final class SmtpDetail
             port: $w->getPort(),
             banner: $w->getBanner(),
             sessionOk: $w->getSessionOk(),
-            firstSeen: Dates::day($w->getFirstSeen()),
-            lastSeen: Dates::day($w->getLastSeen()),
+            firstSeen: Dates::immutable($w->getFirstSeen()),
+            lastSeen: Dates::immutable($w->getLastSeen()),
         );
     }
 }

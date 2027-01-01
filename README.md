@@ -408,6 +408,10 @@ Use PHP 8.3 or newer. The constructor arguments for your options and sign-in obj
 
 This keeps keys, passwords in the base URL, tokens and sign-in codes and links out of PHP, Laravel and Symfony dumps of these objects. A dump of the value a method returns still shows it. If you save a token between runs, save the value in your secret store. `json_encode()` leaves the secrets out and `serialize()` throws on these objects.
 
+On lookup details, AS prefixes and DNS records, `firstSeen` and `lastSeen` are now `DateTimeImmutable` when present. Use `$result->vpn?->lastSeen?->format('Y-m-d')` to get the previous string. A domain's `web->lastSeen` still returns a string. Middleware conditions still take dates as `YYYY-MM-DD`.
+
+If you construct an `Asn` yourself, pass `country` and `rpkiStatus` after `prefix`. Both are required. The optional `type` argument comes last. Use named arguments to avoid mixing up the three strings.
+
 ## Other Libraries
 
 There are official InternetData client libraries available for many languages including PHP, Python, Go, Java, and Ruby. See our GitHub at https://github.com/internetdata for more.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace InternetData;
 
+use DateTimeImmutable;
 use InternetData\Internal\Model\BitTorrentDetail as WireBitTorrentDetail;
 
 /**
@@ -20,9 +21,9 @@ final class BitTorrentDetail
         /** A client here derived its node ID from the address (BEP 42). */
         public readonly ?bool $idMatchesIp = null,
         /** The first day a client was seen here. */
-        public readonly ?string $firstSeen = null,
+        public readonly ?DateTimeImmutable $firstSeen = null,
         /** The last day a client was seen here. */
-        public readonly ?string $lastSeen = null,
+        public readonly ?DateTimeImmutable $lastSeen = null,
         /** The last day one answered, empty when none did. */
         public readonly ?string $lastReachable = null,
         /** On how many days a client was seen here. */
@@ -57,8 +58,8 @@ final class BitTorrentDetail
         return new self(
             verified: $w->getVerified(),
             idMatchesIp: $w->getIdMatchesIp(),
-            firstSeen: Dates::day($w->getFirstSeen()),
-            lastSeen: Dates::day($w->getLastSeen()),
+            firstSeen: Dates::immutable($w->getFirstSeen()),
+            lastSeen: Dates::immutable($w->getLastSeen()),
             lastReachable: $w->getLastReachable(),
             daysSeen: $w->getDaysSeen(),
             numPorts: $w->getNumPorts(),
