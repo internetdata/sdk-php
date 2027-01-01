@@ -131,10 +131,10 @@ final class Core
      *
      * A failed LOOKUP is not thrown: it lands on `Lookup::$error` and the request is
      * let through, or refused under `failClosed`, with nothing attached. A key past its quota
-     * (`quota_exceeded`: a `429` with no answer, or an answer carrying `capReached`, none does today,
-     * as the error's `result`) and a key the API refuses (`unauthorized`, `forbidden`) are each logged
-     * as an error through `onError`, and a failure that passes by itself (`network`, `server_error`,
-     * `rate_limited`) as a warning through `onWarn`, each at most once a minute. A `404` is an error too,
+     * (`quota_exceeded`, a `429` without `Retry-After`) and a key the API refuses
+     * (`unauthorized`, `forbidden`) are each logged as an error through `onError`, and a failure
+     * that passes by itself (`network`, `server_error`, `rate_limited`) as a warning through
+     * `onWarn`, each at most once a minute. A `404` is an error too,
      * beside the refused key's: the API answers no address with one, so the base URL is wrong, unless the
      * address carried a zone, which the visitor may have written. What CAN throw
      * is a misconfiguration - a condition naming a member the plan does not serve, with

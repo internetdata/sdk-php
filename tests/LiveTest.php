@@ -67,7 +67,7 @@ final class LiveTest extends TestCase
         self::assertSame('1.1.1.1', $result->ip);
         self::assertSame(13335, $result->asn->asn);
         self::assertArrayNotHasKey('cap_reached', $result->raw);
-        self::assertNull($result->capReached);
+        self::assertFalse(property_exists($result, 'capReached'));
         if ($free) {
             self::assertArrayNotHasKey('is_hosting', $result->raw);
             self::assertNull($result->isHosting);

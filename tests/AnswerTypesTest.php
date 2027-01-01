@@ -143,10 +143,6 @@ final class AnswerTypesTest extends TestCase
             'abuse {}' => $lookup(['abuse' => new \stdClass()]),
             'abuse.email null' => $lookup(['abuse' => ['email' => null]]),
             'abuse.email 1' => $lookup(['abuse' => ['email' => 1]]),
-            'hosted_domains.total "4"' => $lookup(['hosted_domains' => ['total' => '4']]),
-            'hosted_domains.domains "x"' => $lookup(['hosted_domains' => ['total' => 1, 'domains' => 'x']]),
-            'hosted_domains.domains [1]' => $lookup(['hosted_domains' => ['total' => 1, 'domains' => [1]]]),
-            'hosted_domains.domains [null]' => $lookup(['hosted_domains' => ['total' => 1, 'domains' => [null]]]),
             'reverse_ip "x"' => $lookup(['reverse_ip' => 'x']),
             'reverse_ip as a list' => $lookup(['reverse_ip' => ['x']]),
             'reverse_ip without total' => $lookup(['reverse_ip' => ['domains' => []]]),
@@ -154,7 +150,6 @@ final class AnswerTypesTest extends TestCase
             'reverse_ip.domains "x"' => $lookup(['reverse_ip' => ['total' => 1, 'domains' => 'x']]),
             'reverse_ip.domains [1]' => $lookup(['reverse_ip' => ['total' => 1, 'domains' => [1]]]),
             'reverse_ip.domains [null]' => $lookup(['reverse_ip' => ['total' => 1, 'domains' => [null]]]),
-            'cap_reached "true"' => $lookup(['cap_reached' => 'true']),
         ];
     }
 
@@ -187,14 +182,8 @@ final class AnswerTypesTest extends TestCase
             'AS: whois as a list' => ['/asn/9009', self::ASN + ['whois' => ['x']], $asn],
             'AS: rank "341"' => ['/asn/9009', self::ASN + ['rank' => '341'], $asn],
             'AS: tier1 "false"' => ['/asn/9009', self::ASN + ['tier1' => 'false'], $asn],
-            'AS: cap_reached 1' => ['/asn/9009', self::ASN + ['cap_reached' => 1], $asn],
-            'domain: cap_reached "false"' => ['/domain/example.com', self::DOMAIN + ['cap_reached' => 'false'], $domain],
             'AS: upstreams ["174"]' => ['/asn/9009', self::ASN + ['upstreams' => ['174']], $asn],
             'AS: downstreams [null]' => ['/asn/9009', self::ASN + ['downstreams' => [null]], $asn],
-            'AS: hosted_domains without total' => ['/asn/9009', self::ASN + ['hosted_domains' => ['domains' => []]], $asn],
-            'AS: hosted_domains.domains [1]' => [
-                '/asn/9009', self::ASN + ['hosted_domains' => ['total' => 1, 'domains' => [1]]], $asn,
-            ],
             'AS: reverse_asn "x"' => ['/asn/9009', self::ASN + ['reverse_asn' => 'x'], $asn],
             'AS: reverse_asn without total' => ['/asn/9009', self::ASN + ['reverse_asn' => ['domains' => []]], $asn],
             'AS: reverse_asn.total "4"' => ['/asn/9009', self::ASN + ['reverse_asn' => ['total' => '4']], $asn],
@@ -238,15 +227,6 @@ final class AnswerTypesTest extends TestCase
             'domain: a hosting asn without its prefix' => ['/domain/example.com', self::DOMAIN + ['hosting' => [[
                 'ip' => '192.0.2.10', 'asn' => ['asn' => 64496, 'name' => '', 'domain' => '', 'type' => ''],
             ]]], $domain],
-            'domain: cohosted_domains.total "3"' => ['/domain/example.com', self::DOMAIN + ['cohosted_domains' => [
-                'ip' => '192.0.2.10', 'total' => '3', 'domains' => [],
-            ]], $domain],
-            'domain: cohosted_domains without its ip' => ['/domain/example.com', self::DOMAIN + ['cohosted_domains' => [
-                'total' => 3, 'domains' => [],
-            ]], $domain],
-            'domain: cohosted_domains.domains [1]' => ['/domain/example.com', self::DOMAIN + ['cohosted_domains' => [
-                'ip' => '192.0.2.10', 'total' => 1, 'domains' => [1],
-            ]], $domain],
             'domain: reverse_ip "x"' => ['/domain/example.com', self::DOMAIN + ['reverse_ip' => 'x'], $domain],
             'domain: reverse_ip.total "3"' => ['/domain/example.com', self::DOMAIN + ['reverse_ip' => [
                 'ip' => '192.0.2.10', 'total' => '3', 'domains' => [],

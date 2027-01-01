@@ -28,6 +28,23 @@ final class SpecTest extends TestCase
     public function testEveryObjectAnAnswerReachesHasARowInWireModels(): void
     {
         $spec = self::spec();
+        // The pin still describes older clients. The generator omits only these retired fields.
+        foreach ([
+            'LookupResponse' => 'hosted_domains',
+            'AsnLookupResponse' => 'hosted_domains',
+            'DomainLookupResponse' => 'cohosted_domains',
+        ] as $model => $alias) {
+            $wire = 'InternetData\\Internal\\Model\\' . $model;
+            foreach ([$alias, 'cap_reached'] as $member) {
+                self::assertArrayNotHasKey($member, $wire::openAPITypes(), $model);
+                $schema = $spec['components']['schemas'][$model];
+                if (isset($schema['properties'][$member])) {
+                    self::assertTrue($schema['properties'][$member]['deprecated']);
+                    self::assertNotContains($member, $schema['required'] ?? []);
+                    unset($spec['components']['schemas'][$model]['properties'][$member]);
+                }
+            }
+        }
         $rows = array_map(
             static fn (array $row): string => substr($row[0], (int) strrpos($row[0], '\\') + 1),
             array_values(iterator_to_array(ClientTest::wireModels())),

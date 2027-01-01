@@ -42,13 +42,13 @@ SELECT="${SELECT}:DatabaseFormat:Standing"
 # The three lookups and every schema their answers reach, by the same rule.
 SELECT="${SELECT}:LookupResponse:ClassDetail:ProxyDetail:IspproxyDetail:PubproxyDetail:CarrierDetail"
 SELECT="${SELECT}:SatelliteDetail:SshDetail:SmtpDetail:WebDetail:DnsResolverDetail:BitTorrentDetail"
-SELECT="${SELECT}:Location:Asn:Company:AbuseContact:Whois:Rwhois:HostedDomains"
+SELECT="${SELECT}:Location:Asn:Company:AbuseContact:Whois:Rwhois"
 SELECT="${SELECT}:BotDetail:UserAgentVerdict:PlaceDetail"
 SELECT="${SELECT}:ReverseIp:ReverseAsn"
-SELECT="${SELECT}:AsnLookupResponse:AsnPrefix:AsnHostedDomains"
+SELECT="${SELECT}:AsnLookupResponse:AsnPrefix"
 SELECT="${SELECT}:DomainLookupResponse:DomainDns:DnsAddressRecord:DnsMxRecord:DnsNsRecord"
 SELECT="${SELECT}:DnsCnameRecord:DomainIpRanges:DomainIpRangesDomain:DomainIpRange:DisposableDetail"
-SELECT="${SELECT}:DomainHost:CohostedDomains:DomainWeb:DomainWebLinks:DomainRedirects:DomainBacklinks"
+SELECT="${SELECT}:DomainHost:DomainWeb:DomainWebLinks:DomainRedirects:DomainBacklinks"
 SELECT="${SELECT}:DomainReverseIp:DomainReverseNs:DomainReverseMx:DomainCompany"
 # The batch, whose results the generator wraps in a oneOf of the three answers,
 # the lookup refusal, and the entitlement with its refusal. No mapping renames
@@ -80,11 +80,13 @@ NAMES="${NAMES},databaseChecksumV2_200_response=ChecksumsResponse"
 rm -rf .gen
 mkdir -p .gen
 
+# PyYAML reads the pin. Only this copy leaves out the retired lookup fields.
+python3 scripts/generator_input.py <spec/openapi.yaml >.gen/openapi.json
+
 docker run --rm \
-    -v "$PWD/spec:/spec:ro" \
     -v "$PWD/.gen:/out" \
     "$GENERATOR_IMAGE" generate \
-    -i /spec/openapi.yaml \
+    -i /out/openapi.json \
     -g php-nextgen \
     -o /out \
     --global-property "$SELECT" \

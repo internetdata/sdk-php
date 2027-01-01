@@ -742,7 +742,6 @@ final class ClientTest extends TestCase
         yield 'Download' => [\InternetData\Internal\Model\Download::class, \InternetData\Download::class];
         yield 'Checksums' => [\InternetData\Internal\Model\DbChecksums::class, \InternetData\Checksums::class];
         $lookups = [
-            'AsnHostedDomains' => 'AsnHostedDomains',
             'LookupResponse' => 'Result', 'AsnLookupResponse' => 'AsnResult', 'DomainLookupResponse' => 'DomainResult',
             'ClassDetail' => 'ClassDetail', 'ProxyDetail' => 'ProxyDetail', 'IspproxyDetail' => 'IspproxyDetail',
             'PlaceDetail' => 'PlaceDetail', 'PubproxyDetail' => 'PubproxyDetail',
@@ -751,12 +750,12 @@ final class ClientTest extends TestCase
             'BitTorrentDetail' => 'BitTorrentDetail', 'BotDetail' => 'BotDetail',
             'UserAgentVerdict' => 'UserAgentVerdict', 'Location' => 'Location', 'Asn' => 'Asn', 'Company' => 'Company',
             'AbuseContact' => 'AbuseContact', 'Whois' => 'Whois', 'Rwhois' => 'Rwhois',
-            'HostedDomains' => 'HostedDomains', 'AsnPrefix' => 'AsnPrefix', 'DomainDns' => 'DomainDns',
+            'AsnPrefix' => 'AsnPrefix', 'DomainDns' => 'DomainDns',
             'DnsAddressRecord' => 'DnsAddressRecord', 'DnsMxRecord' => 'DnsMxRecord', 'DnsNsRecord' => 'DnsNsRecord',
             'DnsCnameRecord' => 'DnsCnameRecord', 'DomainIpRanges' => 'DomainIpRanges',
             'DomainIpRangesDomain' => 'DomainIpRangesDomain',
             'DomainIpRange' => 'DomainIpRange', 'DisposableDetail' => 'DisposableDetail',
-            'DomainHost' => 'DomainHost', 'CohostedDomains' => 'CohostedDomains', 'DomainWeb' => 'DomainWeb',
+            'DomainHost' => 'DomainHost', 'DomainWeb' => 'DomainWeb',
             'DomainWebLinks' => 'DomainWebLinks', 'DomainRedirects' => 'DomainRedirects',
             'DomainBacklinks' => 'DomainBacklinks',
             'ReverseIp' => 'ReverseIp', 'ReverseAsn' => 'ReverseAsn', 'DomainReverseIp' => 'DomainReverseIp',

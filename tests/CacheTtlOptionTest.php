@@ -14,9 +14,9 @@ use InternetData\Options;
 
 /**
  * A TTL that cannot bound the cache is refused when the client is built. NaN passed the `<= 0`
- * guard, since it fails every comparison, so entries never expired and a capped answer lost its
- * minute; INF kept them forever in memory but became one second in a PSR-16 store, as did 1e300,
- * whose `(int) ceil()` wraps to 0 (through 3.6.3).
+ * guard, since it fails every comparison, so entries never expired. INF kept them forever in
+ * memory but became one second in a PSR-16 store, as did 1e300, whose `(int) ceil()` wraps
+ * to 0 (through 3.6.3).
  */
 final class CacheTtlOptionTest extends TestCase
 {

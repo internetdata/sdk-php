@@ -15,9 +15,6 @@ namespace InternetData;
  */
 final class Cache implements AnswerCache
 {
-    /** The longest a capped answer is held, in seconds. */
-    public const REDUCED_TTL_SECONDS = 60;
-
     /** @var array<string, array{0: Result, 1: float}> */
     private array $entries = [];
 
@@ -56,7 +53,7 @@ final class Cache implements AnswerCache
     public function set(string $ip, Result $value): void
     {
         unset($this->entries[$ip]);
-        $this->entries[$ip] = [$value, microtime(true) + self::lifeOf($value, $this->ttlSeconds)];
+        $this->entries[$ip] = [$value, microtime(true) + $this->ttlSeconds];
         while (count($this->entries) > $this->maxSize) {
             unset($this->entries[array_key_first($this->entries)]);
         }
@@ -73,19 +70,5 @@ final class Cache implements AnswerCache
     public function expiry(string $ip): ?float
     {
         return isset($this->entries[$ip]) ? $this->entries[$ip][1] : null;
-    }
-
-    /**
-     * How long an answer stays: the TTL, or at most a minute for one marked
-     * `capReached` (none is today), which a reset quota or a change of plan ends. Still
-     * cached, so a busy process does not send every repeat of an address to the API,
-     * though each hit raises `CapReachedException` again.
-     */
-    public static function lifeOf(Result $value, float $ttlSeconds): float
-    {
-        if ($value->capReached === true) {
-            return min($ttlSeconds, self::REDUCED_TTL_SECONDS);
-        }
-        return $ttlSeconds;
     }
 }

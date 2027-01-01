@@ -93,20 +93,7 @@ final class AsnResult
          */
         public readonly ?array $downstreams = null,
         /**
-         * How many registered domains it hosts, and the 10 most popular. On a paid plan.
-         *
-         * @deprecated Read `reverseAsn`, the same object. It is served beside this until the next major version.
-         */
-        public readonly ?AsnHostedDomains $hostedDomains = null,
-        /**
-         * On every answer, `false`: a key past its organization's quota, or a paid key's overage cap,
-         * is refused with a `429` rather than answered, and the member stays for the clients that read
-         * it. An answer with it true (none today) raises `CapReachedException`, which carries this result.
-         */
-        public readonly ?bool $capReached = null,
-        /**
-         * How many registered domains it hosts, and the 10 most popular, from Reverse ASN. On a paid plan. It
-         * replaces `hostedDomains`.
+         * How many registered domains it hosts, and the 10 most popular, from Reverse ASN. On a paid plan.
          */
         public readonly ?ReverseAsn $reverseAsn = null,
     ) {
@@ -142,7 +129,6 @@ final class AsnResult
             prefixes: $w->getPrefixes() === null
                 ? null
                 : array_map(AsnPrefix::fromWire(...), array_values($w->getPrefixes())),
-            capReached: $w->getCapReached(),
             raw: $raw,
             rank: $w->getRank(),
             tier1: $w->getTier1(),
@@ -152,9 +138,6 @@ final class AsnResult
             peers: $w->getPeers() === null ? null : array_values($w->getPeers()),
             numDownstreams: $w->getNumDownstreams(),
             downstreams: $w->getDownstreams() === null ? null : array_values($w->getDownstreams()),
-            hostedDomains: $w->getHostedDomains() === null
-                ? null
-                : AsnHostedDomains::fromWire($w->getHostedDomains()),
             reverseAsn: $w->getReverseAsn() === null ? null : ReverseAsn::fromWire($w->getReverseAsn()),
         );
     }

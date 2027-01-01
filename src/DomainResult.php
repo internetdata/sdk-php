@@ -49,24 +49,12 @@ final class DomainResult
          */
         public readonly array $raw = [],
         /**
-         * On every answer, `false`: a key past its organization's quota, or a paid key's overage cap,
-         * is refused with a `429` rather than answered, and the member stays for the clients that read
-         * it. An answer with it true (none today) raises `CapReachedException`, which carries this result.
-         */
-        public readonly ?bool $capReached = null,
-        /**
          * The network announcing each address in `dns.a` and then `dns.aaaa`, from IP ASN; `[]` where
          * it resolves to none. On a paid plan.
          *
          * @var list<DomainHost>|null
          */
         public readonly ?array $hosting = null,
-        /**
-         * The other registered domains on its first IPv4 address. On a paid plan.
-         *
-         * @deprecated Read `reverseIp`, the same object. It is served beside this until the next major version.
-         */
-        public readonly ?CohostedDomains $cohostedDomains = null,
         /** What our crawl last read of its home page. On a paid plan. */
         public readonly ?DomainWeb $web = null,
         /** The registered domains whose home page redirects to it. On a paid plan. */
@@ -74,7 +62,7 @@ final class DomainResult
         /** The registered domains whose home page links to it. On a paid plan. */
         public readonly ?DomainBacklinks $backlinks = null,
         /**
-         * The other registered domains on its first IPv4 address, from Reverse IP. On a paid plan. It replaces `cohostedDomains`.
+         * The other registered domains on its first IPv4 address, from Reverse IP. On a paid plan.
          */
         public readonly ?DomainReverseIp $reverseIp = null,
         /** The registered domains using it as their nameserver, from Reverse NS. On a paid plan. */
@@ -110,11 +98,8 @@ final class DomainResult
             dns: $w->getDns() === null ? null : DomainDns::fromWire($w->getDns()),
             ipRanges: $w->getIpRanges() === null ? null : DomainIpRanges::fromWire($w->getIpRanges()),
             disposable: $w->getDisposable() === null ? null : DisposableDetail::fromWire($w->getDisposable()),
-            capReached: $w->getCapReached(),
             raw: $raw,
             hosting: $w->getHosting() === null ? null : array_map(DomainHost::fromWire(...), array_values($w->getHosting())),
-            cohostedDomains: $w->getCohostedDomains() === null
-                ? null : CohostedDomains::fromWire($w->getCohostedDomains()),
             web: $w->getWeb() === null ? null : DomainWeb::fromWire($w->getWeb()),
             redirects: $w->getRedirects() === null ? null : DomainRedirects::fromWire($w->getRedirects()),
             backlinks: $w->getBacklinks() === null ? null : DomainBacklinks::fromWire($w->getBacklinks()),

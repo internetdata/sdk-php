@@ -132,23 +132,11 @@ final class Result
         /** Where to report abuse from the address. On a paid plan. */
         public readonly ?AbuseContact $abuse = null,
         /**
-         * How many registered domains resolve to the address, and the 10 most popular. On a paid plan.
-         *
-         * @deprecated Read `reverseIp`, the same object. It is served beside this until the next major version.
-         */
-        public readonly ?HostedDomains $hostedDomains = null,
-        /**
          * The response exactly as it came off the wire, with its original names.
          *
          * @var array<string, mixed>
          */
         public readonly array $raw = [],
-        /**
-         * On every answer, `false`: a key past its organization's quota, or a paid key's overage cap,
-         * is refused with a `429` rather than answered, and the member stays for the clients that read
-         * it. An answer with it true (none today) raises `CapReachedException`, which carries this result.
-         */
-        public readonly ?bool $capReached = null,
         /** Bot IP's row, empty when `isBot` is false. On a paid plan. */
         public readonly ?BotDetail $bot = null,
         /**
@@ -158,7 +146,7 @@ final class Result
         public readonly ?UserAgentVerdict $userAgent = null,
         /**
          * How many registered domains resolve to the address, and the 10 most popular, from Reverse IP.
-         * On a paid plan. It replaces `hostedDomains`.
+         * On a paid plan.
          */
         public readonly ?ReverseIp $reverseIp = null,
         /**
@@ -237,10 +225,6 @@ final class Result
             bittorrent: $w->getBittorrent() === null ? null : BitTorrentDetail::fromWire($w->getBittorrent()),
             whois: $w->getWhois() === null ? null : Whois::fromWire($w->getWhois()),
             rwhois: $w->getRwhois() === null ? null : Rwhois::fromWire($w->getRwhois()),
-            hostedDomains: $w->getHostedDomains() === null
-                ? null
-                : HostedDomains::fromWire($w->getHostedDomains()),
-            capReached: $w->getCapReached(),
             raw: $raw,
             isBot: $w->getIsBot(),
             bot: $w->getBot() === null ? null : BotDetail::fromWire($w->getBot()),

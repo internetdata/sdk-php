@@ -101,9 +101,9 @@ final class Options implements JsonSerializable
         public readonly bool $allowBots = false,
         /**
          * @var null|callable(string): void Where the error goes when a lookup is
-         * `quota_exceeded` (a `429` with no answer, or an answer carrying `capReached`, none does
-         * today), since the organization's quota is used up, or `unauthorized` or `forbidden`, since
-         * the API refused the key, or a `404`, since the base URL is wrong. The request is let through
+         * `quota_exceeded` (a `429` without `Retry-After`) because the organization's quota
+         * is used up, `unauthorized` or `forbidden` because the API refused the key, or a `404`
+         * because the base URL is wrong. The request is let through
          * with nothing attached (or refused, under `failClosed`). The spent quota is logged at most once
          * a minute, and so are the other two between them, across every instance sharing the client's
          * PSR-16 store, and with none once a minute per `Core`, which under PHP-FPM is every request that

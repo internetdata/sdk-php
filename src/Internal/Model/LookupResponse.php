@@ -109,9 +109,7 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'whois' => '\InternetData\Internal\Model\Whois',
         'rwhois' => '\InternetData\Internal\Model\Rwhois',
         'reverse_ip' => '\InternetData\Internal\Model\ReverseIp',
-        'hosted_domains' => '\InternetData\Internal\Model\HostedDomains',
-        'user_agent' => '\InternetData\Internal\Model\UserAgentVerdict',
-        'cap_reached' => 'bool'
+        'user_agent' => '\InternetData\Internal\Model\UserAgentVerdict'
     ];
 
     /**
@@ -169,9 +167,7 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'whois' => null,
         'rwhois' => null,
         'reverse_ip' => null,
-        'hosted_domains' => null,
-        'user_agent' => null,
-        'cap_reached' => null
+        'user_agent' => null
     ];
 
     /**
@@ -229,9 +225,7 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'whois' => false,
         'rwhois' => false,
         'reverse_ip' => false,
-        'hosted_domains' => false,
-        'user_agent' => false,
-        'cap_reached' => false
+        'user_agent' => false
     ];
 
     /**
@@ -359,9 +353,7 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'whois' => 'whois',
         'rwhois' => 'rwhois',
         'reverse_ip' => 'reverse_ip',
-        'hosted_domains' => 'hosted_domains',
-        'user_agent' => 'user_agent',
-        'cap_reached' => 'cap_reached'
+        'user_agent' => 'user_agent'
     ];
 
     /**
@@ -419,9 +411,7 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'whois' => 'setWhois',
         'rwhois' => 'setRwhois',
         'reverse_ip' => 'setReverseIp',
-        'hosted_domains' => 'setHostedDomains',
-        'user_agent' => 'setUserAgent',
-        'cap_reached' => 'setCapReached'
+        'user_agent' => 'setUserAgent'
     ];
 
     /**
@@ -479,9 +469,7 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'whois' => 'getWhois',
         'rwhois' => 'getRwhois',
         'reverse_ip' => 'getReverseIp',
-        'hosted_domains' => 'getHostedDomains',
-        'user_agent' => 'getUserAgent',
-        'cap_reached' => 'getCapReached'
+        'user_agent' => 'getUserAgent'
     ];
 
     /**
@@ -580,9 +568,7 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         $this->setIfExists('whois', $data ?? [], null);
         $this->setIfExists('rwhois', $data ?? [], null);
         $this->setIfExists('reverse_ip', $data ?? [], null);
-        $this->setIfExists('hosted_domains', $data ?? [], null);
         $this->setIfExists('user_agent', $data ?? [], null);
-        $this->setIfExists('cap_reached', $data ?? [], null);
     }
 
     /**
@@ -1976,35 +1962,6 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
     }
 
     /**
-     * Gets hosted_domains
-     *
-     * @return \InternetData\Internal\Model\HostedDomains|null
-     * @deprecated
-     */
-    public function getHostedDomains(): ?\InternetData\Internal\Model\HostedDomains
-    {
-        return $this->container['hosted_domains'];
-    }
-
-    /**
-     * Sets hosted_domains
-     *
-     * @param \InternetData\Internal\Model\HostedDomains|null $hosted_domains No longer returned: read `reverse_ip`, its name since 2026-12-02. It stays in this specification until the client libraries' next major version.
-     *
-     * @return $this
-     * @deprecated
-     */
-    public function setHostedDomains(?\InternetData\Internal\Model\HostedDomains $hosted_domains): static
-    {
-        if (is_null($hosted_domains)) {
-            throw new InvalidArgumentException('non-nullable hosted_domains cannot be null');
-        }
-        $this->container['hosted_domains'] = $hosted_domains;
-
-        return $this;
-    }
-
-    /**
      * Gets user_agent
      *
      * @return \InternetData\Internal\Model\UserAgentVerdict|null
@@ -2027,35 +1984,6 @@ class LookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
             throw new InvalidArgumentException('non-nullable user_agent cannot be null');
         }
         $this->container['user_agent'] = $user_agent;
-
-        return $this;
-    }
-
-    /**
-     * Gets cap_reached
-     *
-     * @return bool|null
-     * @deprecated
-     */
-    public function getCapReached(): ?bool
-    {
-        return $this->container['cap_reached'];
-    }
-
-    /**
-     * Sets cap_reached
-     *
-     * @param bool|null $cap_reached No longer returned: a key past its organization's quota, or a paid key's overage cap, is refused with a `429`, never answered with fewer fields. It stays in this specification until the client libraries' next major version.
-     *
-     * @return $this
-     * @deprecated
-     */
-    public function setCapReached(?bool $cap_reached): static
-    {
-        if (is_null($cap_reached)) {
-            throw new InvalidArgumentException('non-nullable cap_reached cannot be null');
-        }
-        $this->container['cap_reached'] = $cap_reached;
 
         return $this;
     }

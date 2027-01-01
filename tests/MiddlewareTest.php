@@ -8,7 +8,6 @@ use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Psr7\Response;
-use InternetData\CapReachedException;
 use InternetData\Client;
 use InternetData\ErrorKind;
 use InternetData\InternetDataException;
@@ -604,93 +603,61 @@ final class MiddlewareTest extends TestCase
         self::assertSame(ErrorKind::RateLimited, $lookup?->error?->kind);
     }
 
-    // The corpus's `capped` case: a capped lookup is a failed one, so it attaches nothing, fails open
-    // (or refuses under failClosed), and is logged as an error naming quota_exceeded once a minute
-    // however many requests it fails.
-    public function testACappedLookupFailsOpenAttachesNothingAndLogsAnErrorOncePerMinute(): void
+    /** A retired flag cannot turn a successful answer into a quota error. */
+    public function testTheRetiredFlagLeavesTheAnswerAttachedAndTheConditionInCharge(): void
     {
-        $capped = self::corpus()['middleware']['capped'];
-        self::assertSame(
-            [false, 'next', 'refuse', ['level' => 'error', 'names' => 'quota_exceeded', 'atMostPerSeconds' => 60]],
-            [
-                $capped['expect']['attached'], $capped['expect']['failOpen'], $capped['expect']['failClosed'],
-                $capped['expect']['log'],
-            ],
-            'the corpus says what this test asserts',
-        );
         $body = self::cappedBody();
-        $stub = self::serving($body);
-        $logged = [];
-        $warned = [];
-        $core = self::core(new MwOptions(
-            client: new Client(new Options(cache: false, retries: 0, httpClient: $stub->client)),
-            blockCondition: ['location' => ['country' => 'AT']],
-            onWarn: function (string $m) use (&$warned): void {
-                $warned[] = $m;
-            },
-            onError: function (string $m) use (&$logged): void {
-                $logged[] = $m;
-            },
-        ));
+        self::assertTrue($body->cap_reached);
+        foreach ([false, true] as $failClosed) {
+            $stub = self::serving($body);
+            $logged = [];
+            $log = static function (string $message) use (&$logged): void {
+                $logged[] = $message;
+            };
+            $core = self::core(new MwOptions(
+                client: self::client($stub),
+                blockCondition: ['location' => ['country' => $failClosed ? 'FR' : 'AT']],
+                failClosed: $failClosed,
+                onWarn: $log,
+                onError: $log,
+            ));
 
-        for ($i = 0; $i < 5; $i++) {
-            $lookup = $core->evaluate(new Req());
-            self::assertNotNull($lookup);
-            self::assertFalse($lookup->blocked, 'fails open: the request goes on');
-            self::assertNull($lookup->result, 'nothing is attached');
-            self::assertInstanceOf(CapReachedException::class, $lookup->error);
-            self::assertSame(ErrorKind::QuotaExceeded, $lookup->error->kind);
-            self::assertTrue($lookup->error->result->capReached);
+            for ($i = 0; $i < 5; $i++) {
+                $lookup = $core->evaluate(new Req());
+                self::assertNotNull($lookup);
+                self::assertSame(!$failClosed, $lookup->blocked, 'the country condition alone decides');
+                self::assertSame('AT', $lookup->result?->location->country);
+                self::assertNull($lookup->error);
+            }
+            self::assertCount(5, $stub->calls);
+            self::assertSame([], $logged);
         }
-        self::assertCount(5, $stub->calls, 'each request looked up, nothing cached');
-        self::assertCount(1, $logged, 'one error a minute, however many requests fail open');
-        self::assertStringContainsString('quota_exceeded', $logged[0]);
-        self::assertSame([], $warned, 'an error, never a warning');
-
-        // A minute on, the next failure is logged again.
-        (new \ReflectionProperty(Core::class, 'loggedAt'))->setValue($core, ['internetdata.quota' => microtime(true) - 61]);
-        $core->evaluate(new Req());
-        self::assertCount(2, $logged);
-
-        $closed = self::core(new MwOptions(
-            client: new Client(new Options(cache: false, retries: 0, httpClient: $stub->client)),
-            blockCondition: ['location' => ['country' => 'AT']],
-            failClosed: true,
-            onError: function (string $m) use (&$logged): void {
-                $logged[] = $m;
-            },
-        ));
-        $refused = $closed->evaluate(new Req());
-        self::assertTrue($refused?->blocked, 'failClosed refuses a capped lookup');
-        self::assertNull($refused->result);
-        self::assertCount(3, $logged, 'the second middleware keeps its own minute');
     }
 
-    public function testACappedLookupIsLoggedOncePerMinuteAcrossInstancesSharingAStore(): void
+    public function testTheRetiredFlagDoesNotLogEvenOnAStoreHit(): void
     {
         $store = new ArrayStore();
-        $body = self::cappedBody();
+        $stub = self::serving(self::cappedBody());
         $logged = [];
         foreach ([1, 2, 3] as $_) {
             // PHP-FPM builds the core afresh for every request.
             $core = self::core(new MwOptions(
-                client: new Client(new Options(
-                    cacheStore: $store, retries: 0, httpClient: self::serving($body)->client,
-                )),
-                onError: function (string $m) use (&$logged): void {
-                    $logged[] = $m;
+                client: new Client(new Options(cacheStore: $store, retries: 0, httpClient: $stub->client)),
+                onError: static function (string $message) use (&$logged): void {
+                    $logged[] = $message;
                 },
             ));
-            $core->evaluate(new Req());
+            self::assertSame(self::PUBLIC_IP, $core->evaluate(new Req())?->result?->ip);
         }
-        self::assertCount(1, $logged);
+        self::assertCount(1, $stub->calls);
+        self::assertSame([], $logged);
     }
 
     /**
      * The corpus's `quotaSpent` case: a key past its quota is refused with a `429` and no answer,
-     * which the client raises as `quota_exceeded` and never retries. It is a failed lookup like the
-     * capped one above, so nothing is attached, it fails open (or refuses under failClosed), and it
-     * is logged as an error naming quota_exceeded once a minute however many requests it refuses.
+     * which the client raises as `quota_exceeded` and never retries.
+     * Nothing is attached, it fails open (or refuses under failClosed), and it is logged as an
+     * error naming quota_exceeded once a minute however many requests it refuses.
      */
     public function testASpentQuotaIsAFailedLookupLoggedAtErrorLevelOnceAMinute(): void
     {
@@ -731,7 +698,7 @@ final class MiddlewareTest extends TestCase
             );
             self::assertSame($expect['failOpen']['attached'], $lookup->result !== null, "{$why}: attached");
             self::assertSame(ErrorKind::QuotaExceeded, $lookup->error?->kind, $why);
-            self::assertNotInstanceOf(CapReachedException::class, $lookup->error, "{$why}: a spent quota carries no answer");
+            self::assertSame(429, $lookup->error->status, "{$why}: a spent quota carries no answer");
             self::assertCount(1, $stub->calls, "{$why}: a spent quota is never retried");
             self::assertSame([], $warned, "{$why}: an error, never a warning");
             self::assertCount(1, $logged, "{$why}: one error-level message");
@@ -752,8 +719,7 @@ final class MiddlewareTest extends TestCase
         }
     }
 
-    // A capped answer and a spent quota are one limiter: a minute holds one message between them.
-    public function testACappedAnswerAndASpentQuotaShareTheOnceAMinuteLimit(): void
+    public function testOnlyTheSpentQuotaIsLoggedWhenAResponseHasTheRetiredFlag(): void
     {
         $spent = self::corpus()['middleware']['quotaSpent'];
         $capped = ['status' => 200, 'body' => self::cappedBody()];
@@ -764,18 +730,20 @@ final class MiddlewareTest extends TestCase
             $stub = new Stub(Stub::lookups([self::PUBLIC_IP => $served]));
             $core = self::core(new MwOptions(
                 client: new Client(new Options(cache: false, retries: 0, httpClient: $stub->client)),
-                blockCondition: ['isVpn' => true],
+                blockCondition: ['location' => ['country' => 'AT']],
                 onError: function (string $m) use (&$logged): void {
                     $logged[] = $m;
                 },
             ));
 
-            $core->evaluate(new Req());
-            self::assertCount(1, $logged, "{$why}: the first failure is logged");
-            $core->evaluate(new Req());
+            foreach ($served as $reply) {
+                $lookup = $core->evaluate(new Req());
+                self::assertSame($reply['status'] === 200, $lookup?->result !== null, $why);
+                self::assertSame($reply['status'] === 429, $lookup?->error?->kind === ErrorKind::QuotaExceeded, $why);
+            }
 
             self::assertCount(2, $stub->calls, $why);
-            self::assertCount(1, $logged, "{$why}: the two never log twice in a minute");
+            self::assertCount(1, $logged, "{$why}: only the 429 is logged");
         }
     }
 

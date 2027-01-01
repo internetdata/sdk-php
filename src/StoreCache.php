@@ -74,17 +74,12 @@ final class StoreCache implements AnswerCache
         if ($values === []) {
             return;
         }
-        // A capped answer is held a minute at most, so the store takes the answers in one call
-        // per lifetime.
-        $byLife = [];
+        $entries = [];
         foreach ($values as $ip => $result) {
-            $life = max(1, (int) ceil(Cache::lifeOf($result, $this->ttlSeconds)));
-            $byLife[$life][$this->key((string) $ip)] = $result->raw;
+            $entries[$this->key((string) $ip)] = $result->raw;
         }
         try {
-            foreach ($byLife as $life => $entries) {
-                $this->store->setMultiple($entries, $life);
-            }
+            $this->store->setMultiple($entries, $this->ttlSeconds);
         } catch (Throwable) {
         }
     }

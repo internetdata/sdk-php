@@ -154,9 +154,6 @@ final class Errors
      */
     public static function scrubbed(#[\SensitiveParameter] InternetDataException $e): InternetDataException
     {
-        if ($e instanceof CapReachedException) {
-            return new CapReachedException($e->result);
-        }
         if ($e instanceof OauthException) {
             return new ($e::class)($e->errorCode, $e->errorDescription, $e->status, $e->kind);
         }

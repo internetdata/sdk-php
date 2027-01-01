@@ -8,7 +8,6 @@ use InternetData\Internal\Model\ReverseAsn as WireReverseAsn;
 
 /**
  * From Reverse ASN: how many registered domains the AS hosts, and the 10 most popular.
- * It replaces `AsnResult::$hostedDomains`, which is the same object.
  */
 final class ReverseAsn
 {

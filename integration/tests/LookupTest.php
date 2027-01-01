@@ -39,7 +39,7 @@ final class LookupTest extends TestCase
         'mobproxy' => 'mobproxy', 'pubproxy' => 'pubproxy', 'hosting' => 'hosting', 'cdn' => 'cdn',
         'carrier' => 'carrier', 'satellite' => 'satellite', 'ssh' => 'ssh', 'smtp' => 'smtp', 'web' => 'web',
         'dns_resolver' => 'dnsResolver', 'bittorrent' => 'bittorrent', 'whois' => 'whois', 'rwhois' => 'rwhois',
-        'hosted_domains' => 'hostedDomains', 'reverse_ip' => 'reverseIp',
+        'reverse_ip' => 'reverseIp',
     ];
 
     /** @return iterable<string, array{string}> */
@@ -78,9 +78,8 @@ final class LookupTest extends TestCase
         foreach (['isBot', 'isCarrier', 'isSatellite', 'isSsh', 'isSmtp', 'isWeb', 'isDnsResolver', 'isBittorrent'] as $flag) {
             self::assertNull($result->{$flag}, "{$flag} is not in the basics, so it reads null, never false");
         }
-        // A keyless answer carries no cap_reached, so it never raises.
         self::assertArrayNotHasKey('cap_reached', $result->raw);
-        self::assertNull($result->capReached);
+        self::assertFalse(property_exists($result, 'capReached'));
         self::assertCount(1, $facts);
         self::assertFalse($facts[0]['authorized'], 'a keyless client sent an Authorization header');
     }
@@ -222,7 +221,7 @@ final class LookupTest extends TestCase
         foreach ($facts as $fact) {
             self::assertTrue($fact['carriedKey'], "the key never reached {$fact['path']}");
         }
-        self::assertNotTrue($keyed->capReached, 'an answer that did not raise is not capped');
+        self::assertArrayNotHasKey('cap_reached', $keyed->raw);
         self::assertArrayNotHasKey('trial_expired', $keyed->raw);
 
         $keyless = Staging::keyless(Staging::BASE_URL)->lookup(Staging::PROBE);

@@ -110,7 +110,7 @@ foreach ($results as $ip => $result) {
 }
 ```
 
-Results are keyed by address, in the order you first listed each one, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own. An address past the organization's quota carries a `quota_exceeded` error as its value, and one whose answer carries `capReached` true (none does today) a `CapReachedException`, with its `result`, [below](#a-spent-quota).
+Results are keyed by address, in the order you first listed each one, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own. An address past the organization's quota carries a [`quota_exceeded` error](#a-spent-quota) as its value.
 
 There's no limit on how many addresses you pass. How many chunks are in flight at once, how many times a failed chunk is retried, and how long each attempt may take are configurable per call:
 
@@ -153,8 +153,6 @@ You can change the default cache variables (max size, TTL in seconds, etc) on in
 $client = new Client(new Options(apiKey: $key, cacheMaxSize: 50_000, cacheTtlSeconds: 6 * 60 * 60));
 $clientNoCache = new Client(new Options(apiKey: $key, cache: false));
 ```
-
-An answer that carries `capReached` true (none does today) is cached for a minute at most, in memory and in a `cacheStore`, and every hit raises again.
 
 The cache lives on the client instance, so how much it buys you depends on how long that instance lives. A worker, a queue consumer or a long-running server gets the full benefit. Under PHP-FPM or mod_php the client is built for every request, so give it a PSR-16 cache that outlives the request, such as your framework's:
 
@@ -209,25 +207,21 @@ Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are no
 
 ### A spent quota
 
-The API answers a spent quota with a `429`, raised as `quota_exceeded`. An answer that carries `cap_reached` true (none does today) raises `CapReachedException`, kind `quota_exceeded`, with the answer as `result`, so an integration never runs on without the fields it was built on:
+When the quota runs out, `lookup`, `lookupAsn`, `lookupDomain` and `myIp` throw an `InternetDataException`. In a batch, the exception is the value for each address the API refused.
 
 ```php
-use InternetData\CapReachedException;
 use InternetData\ErrorKind;
 use InternetData\InternetDataException;
 
 try {
     $result = $client->lookup('146.70.116.130');
-} catch (CapReachedException $e) {
-    $result = $e->result;   // the answer that carried cap_reached
 } catch (InternetDataException $e) {
-    if ($e->kind === ErrorKind::QuotaExceeded) {
-        // The quota is spent until it resets, and the library does not retry it.
+    if ($e->kind !== ErrorKind::QuotaExceeded) {
+        throw $e;
     }
+    // Wait until the quota resets before you look up another address.
 }
 ```
-
-The AS and domain lookups and `myIp` raise `CapReachedException` too, with an `AsnResult`, a `DomainResult` or a `Result`, and so does a cache hit. In a batch the address's value is the exception and the batch returns. A private or reserved address never raises, and no option turns it off: catching it is the way to carry on.
 
 ### Timeouts and retries
 
@@ -411,6 +405,12 @@ This keeps keys, passwords in the base URL, tokens and sign-in codes and links o
 On lookup details, AS prefixes and DNS records, `firstSeen` and `lastSeen` are now `DateTimeImmutable` when present. Use `$result->vpn?->lastSeen?->format('Y-m-d')` to get the previous string. A domain's `web->lastSeen` still returns a string. Middleware conditions still take dates as `YYYY-MM-DD`.
 
 If you construct an `Asn` yourself, pass `country` and `rpkiStatus` after `prefix`. Both are required. The optional `type` argument comes last. Use named arguments to avoid mixing up the three strings.
+
+For domains on an address or AS, replace `hostedDomains` with `reverseIp` or `reverseAsn`, respectively. For other domains on the same address as a domain, replace `cohostedDomains` with `reverseIp`.
+
+Remove checks for `capReached` and catches for `CapReachedException`. [Handle a spent quota](#a-spent-quota) with `ErrorKind::QuotaExceeded`. Every successful lookup you cache now keeps the lifetime you configured.
+
+If you set a positive `depth` for `X-Forwarded-For`, check that it matches your proxy count. When the header is missing or shorter than `depth`, the middleware checks the connection's own address and logs a warning. A depth that's too high can make every visitor look like your proxy.
 
 ## Other Libraries
 

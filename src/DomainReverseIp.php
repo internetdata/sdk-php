@@ -8,7 +8,7 @@ use InternetData\Internal\Model\DomainReverseIp as WireDomainReverseIp;
 
 /**
  * From Reverse IP: the other registered domains on the domain's first IPv4 address, how many and
- * the 10 most popular. It replaces `DomainResult::$cohostedDomains`, which is the same object.
+ * the 10 most popular.
  */
 final class DomainReverseIp
 {

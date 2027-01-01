@@ -8,7 +8,6 @@ use InternetData\Internal\Model\ReverseIp as WireReverseIp;
 
 /**
  * From Reverse IP: how many registered domains resolve to the address, and the 10 most popular.
- * It replaces `Result::$hostedDomains`, which is the same object.
  */
 final class ReverseIp
 {

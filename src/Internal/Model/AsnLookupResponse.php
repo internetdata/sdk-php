@@ -83,9 +83,7 @@ class AsnLookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'peers' => 'int[]',
         'num_downstreams' => 'int',
         'downstreams' => 'int[]',
-        'reverse_asn' => '\InternetData\Internal\Model\ReverseAsn',
-        'hosted_domains' => '\InternetData\Internal\Model\AsnHostedDomains',
-        'cap_reached' => 'bool'
+        'reverse_asn' => '\InternetData\Internal\Model\ReverseAsn'
     ];
 
     /**
@@ -117,9 +115,7 @@ class AsnLookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'peers' => null,
         'num_downstreams' => null,
         'downstreams' => null,
-        'reverse_asn' => null,
-        'hosted_domains' => null,
-        'cap_reached' => null
+        'reverse_asn' => null
     ];
 
     /**
@@ -151,9 +147,7 @@ class AsnLookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'peers' => false,
         'num_downstreams' => false,
         'downstreams' => false,
-        'reverse_asn' => false,
-        'hosted_domains' => false,
-        'cap_reached' => false
+        'reverse_asn' => false
     ];
 
     /**
@@ -255,9 +249,7 @@ class AsnLookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'peers' => 'peers',
         'num_downstreams' => 'num_downstreams',
         'downstreams' => 'downstreams',
-        'reverse_asn' => 'reverse_asn',
-        'hosted_domains' => 'hosted_domains',
-        'cap_reached' => 'cap_reached'
+        'reverse_asn' => 'reverse_asn'
     ];
 
     /**
@@ -289,9 +281,7 @@ class AsnLookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'peers' => 'setPeers',
         'num_downstreams' => 'setNumDownstreams',
         'downstreams' => 'setDownstreams',
-        'reverse_asn' => 'setReverseAsn',
-        'hosted_domains' => 'setHostedDomains',
-        'cap_reached' => 'setCapReached'
+        'reverse_asn' => 'setReverseAsn'
     ];
 
     /**
@@ -323,9 +313,7 @@ class AsnLookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         'peers' => 'getPeers',
         'num_downstreams' => 'getNumDownstreams',
         'downstreams' => 'getDownstreams',
-        'reverse_asn' => 'getReverseAsn',
-        'hosted_domains' => 'getHostedDomains',
-        'cap_reached' => 'getCapReached'
+        'reverse_asn' => 'getReverseAsn'
     ];
 
     /**
@@ -399,8 +387,6 @@ class AsnLookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
         $this->setIfExists('num_downstreams', $data ?? [], null);
         $this->setIfExists('downstreams', $data ?? [], null);
         $this->setIfExists('reverse_asn', $data ?? [], null);
-        $this->setIfExists('hosted_domains', $data ?? [], null);
-        $this->setIfExists('cap_reached', $data ?? [], null);
     }
 
     /**
@@ -1102,64 +1088,6 @@ class AsnLookupResponse implements ModelInterface, ArrayAccess, JsonSerializable
             throw new InvalidArgumentException('non-nullable reverse_asn cannot be null');
         }
         $this->container['reverse_asn'] = $reverse_asn;
-
-        return $this;
-    }
-
-    /**
-     * Gets hosted_domains
-     *
-     * @return \InternetData\Internal\Model\AsnHostedDomains|null
-     * @deprecated
-     */
-    public function getHostedDomains(): ?\InternetData\Internal\Model\AsnHostedDomains
-    {
-        return $this->container['hosted_domains'];
-    }
-
-    /**
-     * Sets hosted_domains
-     *
-     * @param \InternetData\Internal\Model\AsnHostedDomains|null $hosted_domains No longer returned: read `reverse_asn`, its name since 2026-12-02. It stays in this specification until the client libraries' next major version.
-     *
-     * @return $this
-     * @deprecated
-     */
-    public function setHostedDomains(?\InternetData\Internal\Model\AsnHostedDomains $hosted_domains): static
-    {
-        if (is_null($hosted_domains)) {
-            throw new InvalidArgumentException('non-nullable hosted_domains cannot be null');
-        }
-        $this->container['hosted_domains'] = $hosted_domains;
-
-        return $this;
-    }
-
-    /**
-     * Gets cap_reached
-     *
-     * @return bool|null
-     * @deprecated
-     */
-    public function getCapReached(): ?bool
-    {
-        return $this->container['cap_reached'];
-    }
-
-    /**
-     * Sets cap_reached
-     *
-     * @param bool|null $cap_reached No longer returned: a key past its organization's quota, or a paid key's overage cap, is refused with a `429`, never answered with fewer fields. It stays in this specification until the client libraries' next major version.
-     *
-     * @return $this
-     * @deprecated
-     */
-    public function setCapReached(?bool $cap_reached): static
-    {
-        if (is_null($cap_reached)) {
-            throw new InvalidArgumentException('non-nullable cap_reached cannot be null');
-        }
-        $this->container['cap_reached'] = $cap_reached;
 
         return $this;
     }

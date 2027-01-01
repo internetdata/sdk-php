@@ -253,7 +253,7 @@ final class Client
         return $this->transport->await($this->transport->sendAsync(
             $request, $options['retries'] ?? null, CallOptions::timeout($options),
             read: self::asnResult(...),
-        )->then(self::uncapped(...)));
+        ));
     }
 
     /**
@@ -276,7 +276,7 @@ final class Client
         return $this->transport->await($this->transport->sendAsync(
             $request, $options['retries'] ?? null, CallOptions::timeout($options),
             read: self::domainResult(...),
-        )->then(self::uncapped(...)));
+        ));
     }
 
     /**
@@ -302,7 +302,7 @@ final class Client
         return $this->transport->await($this->transport->sendAsync(
             $request, $options['retries'] ?? null, CallOptions::timeout($options),
             read: self::result(...),
-        )->then(self::uncapped(...)));
+        ));
     }
 
     /**
@@ -458,7 +458,7 @@ final class Client
                 $ordered[$ip] = $scrubbed[$answer] ??= Errors::scrubbed($answer);
                 continue;
             }
-            $ordered[$ip] = $answer->capReached === true ? new CapReachedException($answer) : $answer;
+            $ordered[$ip] = $answer;
         }
         return $ordered;
     }
@@ -580,7 +580,7 @@ final class Client
         $key = self::cacheKey($ip, $agent);
         $hit = $this->cache?->get($key);
         if ($hit !== null) {
-            return Create::promiseFor($hit)->then(self::uncapped(...));
+            return Create::promiseFor($hit);
         }
         $request = self::withUserAgent($this->lookupApi->lookupIpRequest($ip), $agent);
         return $this->transport->sendAsync(
@@ -589,7 +589,7 @@ final class Client
         )->then(
             function (Result $result) use ($key): Result {
                 $this->cache?->set($key, $result);
-                return self::uncapped($result);
+                return $result;
             },
         );
     }
@@ -603,24 +603,6 @@ final class Client
     {
         $ip = Bogon::unmapped($ip);
         return Bogon::isBogon($ip) ? $ip : Bogon::canonical($ip);
-    }
-
-    /**
-     * The answer, unless it carries `cap_reached` true (none does today), which the call raises
-     * as `CapReachedException`. Such an answer is cached before it is raised, and raised again by
-     * every hit.
-     *
-     * @template T of Result|AsnResult|DomainResult
-     * @param T $answer
-     * @return T
-     * @throws CapReachedException<T>
-     */
-    private static function uncapped(Result|AsnResult|DomainResult $answer): Result|AsnResult|DomainResult
-    {
-        if ($answer->capReached === true) {
-            throw new CapReachedException($answer);
-        }
-        return $answer;
     }
 
     /**

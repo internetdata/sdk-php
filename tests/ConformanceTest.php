@@ -6,7 +6,6 @@ namespace InternetData\Tests;
 
 use InternetData\AsnResult;
 use InternetData\Bogon;
-use InternetData\CapReachedException;
 use InternetData\Client;
 use InternetData\DomainResult;
 use InternetData\InternetDataException;
@@ -332,6 +331,9 @@ final class ConformanceTest extends TestCase
         $client = new Client(new Options(httpClient: $stub->client));
         $bogon = self::$data['bogonResponse'];
         $answer = $bogon['answer'];
+        // The shared corpus also serves clients that still expose this alias.
+        self::assertSame($answer['reverse_ip'], $answer['hosted_domains']);
+        unset($answer['hosted_domains']);
 
         foreach (['10.0.0.1' => $client->lookup('10.0.0.1'), '::1' => $client->lookupBatch(['::1'])['::1']] as $ip => $result) {
             self::assertInstanceOf(Result::class, $result, $ip);
@@ -358,14 +360,12 @@ final class ConformanceTest extends TestCase
     /**
      * Absent is "not in your plan": a member the plan leaves out is null, never false, zero or empty,
      * inside a shared object too, the eight flags, `asn.type`, `company` and `abuse` included, while
-     * a detail served as `{}` (Web IP's `[]`) is present and empty. A case whose answer has
-     * `cap_reached` true must RAISE: it names `raises`, and what it expects of the answer is
-     * `result`, read off the error's own. A case with `repeat` is called that many times, each one
-     * raising, and `httpRequests` counts what reached the stub.
+     * a detail served as `{}` (Web IP's `[]`) is present and empty. Older clients raise on
+     * `cap_reached`. Here even those cases must return the full answer, including on a cache hit.
      */
-    public function testEveryLookupKeepsAbsentApartFromFalseAndEmptyAndACappedOneRaises(): void
+    public function testEveryLookupKeepsAbsentApartFromFalseAndEmptyAndIgnoresRetiredFlags(): void
     {
-        $raised = 0;
+        $legacy = 0;
         foreach (self::$data['lookup'] as $i => $case) {
             $name = $case['name'];
             $target = $case['target'];
@@ -378,29 +378,16 @@ final class ConformanceTest extends TestCase
             $client = new Client(new Options(httpClient: $stub->client));
             $expect = $case['expect'];
             $capped = ($case['body']['cap_reached'] ?? false) === true;
-            self::assertSame($capped, isset($expect['raises']), "{$name}: a capped answer raises, no other does");
+            self::assertSame($capped, isset($expect['raises']), "{$name}: legacy case");
 
             for ($n = 1; $n <= ($case['repeat'] ?? 1); $n++) {
-                $call = static fn (): object => match ($case['call']) {
+                $result = match ($case['call']) {
                     'lookup' => $client->lookup($target),
                     'lookupAsn' => $client->lookupAsn($target),
                     'lookupDomain' => $client->lookupDomain($target),
                 };
-                if (!isset($expect['raises'])) {
-                    $result = $call();
-                } else {
-                    try {
-                        $call();
-                        self::fail("{$name}: call {$n} returned an answer, expected quota_exceeded");
-                    } catch (InternetDataException $e) {
-                        self::assertInstanceOf(CapReachedException::class, $e, "{$name}: call {$n}");
-                        self::assertSame($expect['raises']['kind'], $e->kind->value, "{$name}: kind");
-                        self::assertSame($expect['raises']['retryable'], $e->isRetryable(), "{$name}: retryable");
-                        self::assertSame($expect['raises']['status'], $e->status, "{$name}: status");
-                        self::assertSame($expect['raises']['message'], $e->getMessage(), "{$name}: message");
-                        $result = $e->result;
-                        $raised++;
-                    }
+                if ($capped) {
+                    $legacy++;
                 }
                 self::assertInstanceOf($class, $result, $name);
                 self::assertShape($name, $result, $expect['result'] ?? $expect);
@@ -412,8 +399,18 @@ final class ConformanceTest extends TestCase
                 "{$name}: what reached the stub",
             );
         }
-        // The raising cases are 5 of the corpus's 14: a suite that skips `raises` would pass without them.
-        self::assertGreaterThanOrEqual(6, $raised, 'every capped case raised, the repeated one twice');
+        self::assertSame(6, $legacy, 'each of the five legacy answers returned, the repeated one twice');
+    }
+
+    /** Retired fields are still part of the untouched wire data, like any unknown field. */
+    private static function lookupMember(object $answer, string $key): mixed
+    {
+        $name = self::camel($key);
+        if (in_array($key, ['cap_reached', 'hosted_domains', 'cohosted_domains'], true)) {
+            self::assertFalse(property_exists($answer, $name), "{$key} is retired");
+            return $answer->raw[$key] ?? null;
+        }
+        return $answer->{$name};
     }
 
     /**
@@ -424,16 +421,16 @@ final class ConformanceTest extends TestCase
     private static function assertShape(string $name, object $result, array $expect): void
     {
         foreach ($expect['present'] as $key => $value) {
-            self::assertSame($value, $result->{self::camel($key)}, "{$name}: {$key}");
+            self::assertSame($value, self::lookupMember($result, $key), "{$name}: {$key}");
         }
         foreach ($expect['objects'] as $key) {
-            $value = $result->{self::camel($key)};
+            $value = self::lookupMember($result, $key);
             self::assertNotNull($value, "{$name}: {$key} must be present");
             $empty = is_array($value) ? $value === [] : (method_exists($value, 'isEmpty') && $value->isEmpty());
             self::assertSame(in_array($key, $expect['empty'], true), $empty, "{$name}: {$key} empty");
         }
         foreach ($expect['absent'] as $key) {
-            self::assertNull($result->{self::camel($key)}, "{$name}: {$key} must be ABSENT, not false or empty");
+            self::assertNull(self::lookupMember($result, $key), "{$name}: {$key} must be ABSENT, not false or empty");
             self::assertArrayNotHasKey($key, $result->raw, "{$name}: {$key} must be absent from the answer");
         }
         foreach ($expect['absentIn'] ?? [] as $object => $members) {
@@ -446,10 +443,11 @@ final class ConformanceTest extends TestCase
             }
         }
         foreach ($expect['presentIn'] ?? [] as $object => $members) {
+            $detail = self::lookupMember($result, $object);
             foreach ($members as $member => $value) {
                 self::assertSame(
                     $value,
-                    self::asWire($result->{self::camel($object)}->{self::camel($member)}),
+                    is_array($detail) ? $detail[$member] : self::asWire($detail->{self::camel($member)}),
                     "{$name}: {$object}.{$member} must read as served",
                 );
             }
@@ -496,14 +494,10 @@ final class ConformanceTest extends TestCase
         self::assertTrue($got['1.1.1.1']->isAnycast, 'the good address still answered');
     }
 
-    /**
-     * A capped entry is that entry's `quota_exceeded`, with its answer as `result`, fresh and from the
-     * cache, and the batch returns with the rest answered. The stub serves `serve[<ip>]` as that
-     * address's entry.
-     */
-    public function testACappedBatchEntryRaisesAndTheBatchReturns(): void
+    /** A legacy batch entry returns normally, fresh or read from the cache. */
+    public function testABatchReturnsEveryEntryEvenWithTheRetiredFlag(): void
     {
-        $raised = 0;
+        $legacy = 0;
         foreach (['a-capped-entry-raises-and-the-batch-returns', 'a-capped-entry-cache-hit-raises-again'] as $name) {
             $case = self::batchCase($name);
             $served = self::batchBodies($name);
@@ -519,26 +513,22 @@ final class ConformanceTest extends TestCase
 
                 self::assertSame($case['expect']['keys'], array_keys($got), "{$name}: call {$n}");
                 foreach ($case['input'] as $ip) {
-                    if (!in_array($ip, $case['expect']['errorKeys'], true)) {
-                        self::assertInstanceOf(Result::class, $got[$ip], "{$name}: {$ip} is answered");
-                    }
+                    self::assertInstanceOf(Result::class, $got[$ip], "{$name}: {$ip} is answered");
+                    self::assertSame($ip, $got[$ip]->ip, $name);
                 }
-                foreach ($case['expect']['errorRaises'] as $ip => $raises) {
-                    $e = $got[$ip];
-                    self::assertInstanceOf(CapReachedException::class, $e, "{$name}: {$ip}, call {$n}");
-                    self::assertSame($raises['kind'], $e->kind->value, "{$name}: {$ip} kind");
-                    self::assertSame($raises['retryable'], $e->isRetryable(), "{$name}: {$ip} retryable");
-                    self::assertSame($raises['status'], $e->status, "{$name}: {$ip} status");
-                    self::assertSame($raises['message'], $e->getMessage(), "{$name}: {$ip} message");
+                foreach ($case['expect']['errorKeys'] as $ip) {
+                    $result = $got[$ip];
+                    self::assertTrue($result->raw['cap_reached']);
+                    self::assertSame($case['serve'][$ip], $result->raw, "{$name}: {$ip} as served");
                     foreach ($case['expect']['errorResults'][$ip]['present'] as $key => $value) {
-                        self::assertSame($value, $e->result->{self::camel($key)}, "{$name}: {$ip} result.{$key}");
+                        self::assertSame($value, self::lookupMember($result, $key), "{$name}: {$ip} result.{$key}");
                     }
-                    $raised++;
+                    $legacy++;
                 }
             }
             self::assertCount($case['expect']['httpRequests'], $stub->calls, "{$name}: what reached the stub");
         }
-        self::assertSame(3, $raised, 'two calls of the second case and one of the first');
+        self::assertSame(3, $legacy, 'two calls of the second case and one of the first');
     }
 
     public function testACacheHitIssuesNoSecondRequest(): void

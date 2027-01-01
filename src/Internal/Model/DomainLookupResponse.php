@@ -71,7 +71,6 @@ class DomainLookupResponse implements ModelInterface, ArrayAccess, JsonSerializa
         'dns' => '\InternetData\Internal\Model\DomainDns',
         'hosting' => '\InternetData\Internal\Model\DomainHost[]',
         'reverse_ip' => '\InternetData\Internal\Model\DomainReverseIp',
-        'cohosted_domains' => '\InternetData\Internal\Model\CohostedDomains',
         'reverse_ns' => '\InternetData\Internal\Model\DomainReverseNs',
         'reverse_mx' => '\InternetData\Internal\Model\DomainReverseMx',
         'company' => '\InternetData\Internal\Model\DomainCompany',
@@ -79,8 +78,7 @@ class DomainLookupResponse implements ModelInterface, ArrayAccess, JsonSerializa
         'disposable' => '\InternetData\Internal\Model\DisposableDetail',
         'web' => '\InternetData\Internal\Model\DomainWeb',
         'redirects' => '\InternetData\Internal\Model\DomainRedirects',
-        'backlinks' => '\InternetData\Internal\Model\DomainBacklinks',
-        'cap_reached' => 'bool'
+        'backlinks' => '\InternetData\Internal\Model\DomainBacklinks'
     ];
 
     /**
@@ -100,7 +98,6 @@ class DomainLookupResponse implements ModelInterface, ArrayAccess, JsonSerializa
         'dns' => null,
         'hosting' => null,
         'reverse_ip' => null,
-        'cohosted_domains' => null,
         'reverse_ns' => null,
         'reverse_mx' => null,
         'company' => null,
@@ -108,8 +105,7 @@ class DomainLookupResponse implements ModelInterface, ArrayAccess, JsonSerializa
         'disposable' => null,
         'web' => null,
         'redirects' => null,
-        'backlinks' => null,
-        'cap_reached' => null
+        'backlinks' => null
     ];
 
     /**
@@ -129,7 +125,6 @@ class DomainLookupResponse implements ModelInterface, ArrayAccess, JsonSerializa
         'dns' => false,
         'hosting' => false,
         'reverse_ip' => false,
-        'cohosted_domains' => false,
         'reverse_ns' => false,
         'reverse_mx' => false,
         'company' => false,
@@ -137,8 +132,7 @@ class DomainLookupResponse implements ModelInterface, ArrayAccess, JsonSerializa
         'disposable' => false,
         'web' => false,
         'redirects' => false,
-        'backlinks' => false,
-        'cap_reached' => false
+        'backlinks' => false
     ];
 
     /**
@@ -228,7 +222,6 @@ class DomainLookupResponse implements ModelInterface, ArrayAccess, JsonSerializa
         'dns' => 'dns',
         'hosting' => 'hosting',
         'reverse_ip' => 'reverse_ip',
-        'cohosted_domains' => 'cohosted_domains',
         'reverse_ns' => 'reverse_ns',
         'reverse_mx' => 'reverse_mx',
         'company' => 'company',
@@ -236,8 +229,7 @@ class DomainLookupResponse implements ModelInterface, ArrayAccess, JsonSerializa
         'disposable' => 'disposable',
         'web' => 'web',
         'redirects' => 'redirects',
-        'backlinks' => 'backlinks',
-        'cap_reached' => 'cap_reached'
+        'backlinks' => 'backlinks'
     ];
 
     /**
@@ -257,7 +249,6 @@ class DomainLookupResponse implements ModelInterface, ArrayAccess, JsonSerializa
         'dns' => 'setDns',
         'hosting' => 'setHosting',
         'reverse_ip' => 'setReverseIp',
-        'cohosted_domains' => 'setCohostedDomains',
         'reverse_ns' => 'setReverseNs',
         'reverse_mx' => 'setReverseMx',
         'company' => 'setCompany',
@@ -265,8 +256,7 @@ class DomainLookupResponse implements ModelInterface, ArrayAccess, JsonSerializa
         'disposable' => 'setDisposable',
         'web' => 'setWeb',
         'redirects' => 'setRedirects',
-        'backlinks' => 'setBacklinks',
-        'cap_reached' => 'setCapReached'
+        'backlinks' => 'setBacklinks'
     ];
 
     /**
@@ -286,7 +276,6 @@ class DomainLookupResponse implements ModelInterface, ArrayAccess, JsonSerializa
         'dns' => 'getDns',
         'hosting' => 'getHosting',
         'reverse_ip' => 'getReverseIp',
-        'cohosted_domains' => 'getCohostedDomains',
         'reverse_ns' => 'getReverseNs',
         'reverse_mx' => 'getReverseMx',
         'company' => 'getCompany',
@@ -294,8 +283,7 @@ class DomainLookupResponse implements ModelInterface, ArrayAccess, JsonSerializa
         'disposable' => 'getDisposable',
         'web' => 'getWeb',
         'redirects' => 'getRedirects',
-        'backlinks' => 'getBacklinks',
-        'cap_reached' => 'getCapReached'
+        'backlinks' => 'getBacklinks'
     ];
 
     /**
@@ -356,7 +344,6 @@ class DomainLookupResponse implements ModelInterface, ArrayAccess, JsonSerializa
         $this->setIfExists('dns', $data ?? [], null);
         $this->setIfExists('hosting', $data ?? [], null);
         $this->setIfExists('reverse_ip', $data ?? [], null);
-        $this->setIfExists('cohosted_domains', $data ?? [], null);
         $this->setIfExists('reverse_ns', $data ?? [], null);
         $this->setIfExists('reverse_mx', $data ?? [], null);
         $this->setIfExists('company', $data ?? [], null);
@@ -365,7 +352,6 @@ class DomainLookupResponse implements ModelInterface, ArrayAccess, JsonSerializa
         $this->setIfExists('web', $data ?? [], null);
         $this->setIfExists('redirects', $data ?? [], null);
         $this->setIfExists('backlinks', $data ?? [], null);
-        $this->setIfExists('cap_reached', $data ?? [], null);
     }
 
     /**
@@ -724,35 +710,6 @@ class DomainLookupResponse implements ModelInterface, ArrayAccess, JsonSerializa
     }
 
     /**
-     * Gets cohosted_domains
-     *
-     * @return \InternetData\Internal\Model\CohostedDomains|null
-     * @deprecated
-     */
-    public function getCohostedDomains(): ?\InternetData\Internal\Model\CohostedDomains
-    {
-        return $this->container['cohosted_domains'];
-    }
-
-    /**
-     * Sets cohosted_domains
-     *
-     * @param \InternetData\Internal\Model\CohostedDomains|null $cohosted_domains No longer returned: read `reverse_ip`, its name since 2026-12-02. It stays in this specification until the client libraries' next major version.
-     *
-     * @return $this
-     * @deprecated
-     */
-    public function setCohostedDomains(?\InternetData\Internal\Model\CohostedDomains $cohosted_domains): static
-    {
-        if (is_null($cohosted_domains)) {
-            throw new InvalidArgumentException('non-nullable cohosted_domains cannot be null');
-        }
-        $this->container['cohosted_domains'] = $cohosted_domains;
-
-        return $this;
-    }
-
-    /**
      * Gets reverse_ns
      *
      * @return \InternetData\Internal\Model\DomainReverseNs|null
@@ -964,35 +921,6 @@ class DomainLookupResponse implements ModelInterface, ArrayAccess, JsonSerializa
             throw new InvalidArgumentException('non-nullable backlinks cannot be null');
         }
         $this->container['backlinks'] = $backlinks;
-
-        return $this;
-    }
-
-    /**
-     * Gets cap_reached
-     *
-     * @return bool|null
-     * @deprecated
-     */
-    public function getCapReached(): ?bool
-    {
-        return $this->container['cap_reached'];
-    }
-
-    /**
-     * Sets cap_reached
-     *
-     * @param bool|null $cap_reached No longer returned: a key past its organization's quota, or a paid key's overage cap, is refused with a `429`, never answered with fewer fields. It stays in this specification until the client libraries' next major version.
-     *
-     * @return $this
-     * @deprecated
-     */
-    public function setCapReached(?bool $cap_reached): static
-    {
-        if (is_null($cap_reached)) {
-            throw new InvalidArgumentException('non-nullable cap_reached cannot be null');
-        }
-        $this->container['cap_reached'] = $cap_reached;
 
         return $this;
     }

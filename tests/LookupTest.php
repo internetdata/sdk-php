@@ -8,7 +8,6 @@ use GuzzleHttp\RequestOptions;
 use InternetData\Asn;
 use InternetData\AsnResult;
 use InternetData\Bogon;
-use InternetData\CapReachedException;
 use InternetData\Client;
 use InternetData\DomainResult;
 use InternetData\Entitlement;
@@ -98,7 +97,7 @@ final class LookupTest extends TestCase
             'is_mobproxy' => 'isMobproxy', 'is_pubproxy' => 'isPubproxy', 'is_hosting' => 'isHosting',
             'is_cdn' => 'isCdn', 'is_bot' => 'isBot', 'is_carrier' => 'isCarrier', 'is_satellite' => 'isSatellite',
             'is_ssh' => 'isSsh', 'is_smtp' => 'isSmtp', 'is_web' => 'isWeb', 'is_dns_resolver' => 'isDnsResolver',
-            'is_bittorrent' => 'isBittorrent', 'cap_reached' => 'capReached', 'is_ispproxy' => 'isIspproxy',
+            'is_bittorrent' => 'isBittorrent', 'is_ispproxy' => 'isIspproxy',
         ];
         $details = [
             'vpn' => 'vpn', 'resproxy' => 'resproxy', 'dcproxy' => 'dcproxy', 'mobproxy' => 'mobproxy',
@@ -136,7 +135,7 @@ final class LookupTest extends TestCase
             'domain' => '', 'abuse_email' => '', 'asn' => 0];
         $body['rwhois'] = ['id' => '', 'name' => '', 'country' => '', 'source' => '', 'domain' => '',
             'abuse_email' => ''];
-        $body['hosted_domains'] = ['total' => 0];
+        $body['reverse_ip'] = ['total' => 0];
 
         $present = self::lookupOnce($body);
         foreach ($flags as $wire => $property) {
@@ -156,7 +155,7 @@ final class LookupTest extends TestCase
         self::assertSame([], $present->web, 'web answered [] must stay present');
         self::assertSame(0, $present->whois?->asn);
         self::assertSame('', $present->rwhois?->id);
-        self::assertSame(0, $present->hostedDomains?->total);
+        self::assertSame(0, $present->reverseIp?->total);
 
         $absent = self::lookupOnce(Stub::answer('9.9.9.1'));
         foreach ($flags as $wire => $property) {
@@ -176,7 +175,7 @@ final class LookupTest extends TestCase
             }
         }
         self::assertNull($absent->asn->type, 'asn.type left out must stay null, not an empty string');
-        foreach (['web', 'whois', 'rwhois', 'hostedDomains'] as $property) {
+        foreach (['web', 'whois', 'rwhois', 'reverseIp'] as $property) {
             self::assertNull($absent->{$property}, "{$property} left out must stay null");
         }
     }
@@ -188,7 +187,7 @@ final class LookupTest extends TestCase
             'rpki_invalid' => 0, 'rpki_not_found' => 0, 'whois' => new \stdClass(), 'prefixes' => [],
             'rank' => 0, 'tier1' => false, 'num_upstreams' => 0, 'upstreams' => [],
             'num_peers' => 0, 'peers' => [], 'num_downstreams' => 0, 'downstreams' => [],
-            'hosted_domains' => ['total' => 0, 'domains' => []],
+            'reverse_asn' => ['total' => 0, 'domains' => []],
         ];
         $stub = new Stub([
             '/asn/9009' => [Stub::ok(self::ASN_BODY + $asnPaid), Stub::ok(self::ASN_BODY)],
@@ -206,12 +205,12 @@ final class LookupTest extends TestCase
         ]);
         self::assertSame([0, false, 0, [], 0, [], 0, [], 0, []], [
             $asn->rank, $asn->tier1, $asn->numUpstreams, $asn->upstreams, $asn->numPeers, $asn->peers,
-            $asn->numDownstreams, $asn->downstreams, $asn->hostedDomains?->total, $asn->hostedDomains?->domains,
+            $asn->numDownstreams, $asn->downstreams, $asn->reverseAsn?->total, $asn->reverseAsn?->domains,
         ]);
         $bare = $client->lookupAsn(9009);
         foreach (['type', 'numIps', 'numPrefixes4', 'numPrefixes6', 'rpkiValid', 'rpkiInvalid', 'rpkiNotFound',
             'whois', 'prefixes', 'rank', 'tier1', 'numUpstreams', 'upstreams', 'numPeers', 'peers',
-            'numDownstreams', 'downstreams', 'hostedDomains'] as $property) {
+            'numDownstreams', 'downstreams', 'reverseAsn'] as $property) {
             self::assertNull($bare->{$property}, "AS {$property} left out must stay null");
         }
 
@@ -219,7 +218,7 @@ final class LookupTest extends TestCase
         self::assertFalse($domain->isDisposable);
         self::assertTrue($domain->disposable?->isEmpty());
         $bare = $client->lookupDomain('example.com');
-        foreach (['isDisposable', 'disposable', 'dns', 'ipRanges', 'hosting', 'cohostedDomains',
+        foreach (['isDisposable', 'disposable', 'dns', 'ipRanges', 'hosting', 'reverseIp',
             'web', 'redirects', 'backlinks'] as $property) {
             self::assertNull($bare->{$property}, "domain {$property} left out must stay null");
         }
@@ -257,8 +256,8 @@ final class LookupTest extends TestCase
         self::assertSame($body['hosting'][1]['asn']['prefix'], $domain->hosting[1]->asn->prefix ?? null);
         self::assertSame($body['hosting'][0]['asn']['asn'], $domain->hosting[0]->asn->asn ?? null);
         self::assertSame(
-            [$body['cohosted_domains']['ip'], $body['cohosted_domains']['total'], $body['cohosted_domains']['domains']],
-            [$domain->cohostedDomains?->ip, $domain->cohostedDomains?->total, $domain->cohostedDomains?->domains],
+            [$body['reverse_ip']['ip'], $body['reverse_ip']['total'], $body['reverse_ip']['domains']],
+            [$domain->reverseIp?->ip, $domain->reverseIp?->total, $domain->reverseIp?->domains],
         );
         self::assertSame(
             [$body['web']['url'], $body['web']['title'], $body['web']['description'], $body['web']['last_seen'],
@@ -277,20 +276,22 @@ final class LookupTest extends TestCase
     }
 
     // `reverse_ip`, `reverse_asn`, `reverse_ns`, `reverse_mx` and a domain's `company` come back whole on
-    // their camelCase names, and the deprecated twins served beside them read as before.
-    public function testTheReverseMembersAndACompanyComeBackWholeBesideTheirDeprecatedTwins(): void
+    // their camelCase names. A retired member stays only in the raw answer.
+    public function testOnlyTheCurrentReverseMembersAreExposedAlongsideTheCompany(): void
     {
         $address = ['total' => 23427, 'domains' => ['vetusware.com', 'imgup.net']];
         $asn = ['total' => 51759, 'domains' => ['fotopedia.com']];
         $cohosted = ['ip' => '192.0.2.10', 'total' => 3, 'domains' => ['example.net', 'example.org']];
         $stub = new Stub([
             ...Stub::lookups(['104.21.48.1' => Stub::ok(Stub::answer('104.21.48.1', [
-                'reverse_ip' => $address, 'hosted_domains' => $address,
+                'reverse_ip' => $address, 'hosted_domains' => ['total' => '4'], 'cap_reached' => 'true',
             ]))]),
-            '/asn/9009' => Stub::ok(self::ASN_BODY + ['reverse_asn' => $asn, 'hosted_domains' => $asn]),
+            '/asn/9009' => Stub::ok(self::ASN_BODY + [
+                'reverse_asn' => $asn, 'hosted_domains' => ['domains' => [1]], 'cap_reached' => 1,
+            ]),
             '/domain/example.com' => Stub::ok(self::DOMAIN_BODY + [
                 'reverse_ip' => $cohosted,
-                'cohosted_domains' => $cohosted,
+                'cohosted_domains' => ['domains' => [1]], 'cap_reached' => 'false',
                 'reverse_ns' => ['total' => 2, 'domains' => ['example.net', 'example.org']],
                 'reverse_mx' => ['total' => 0, 'domains' => []],
                 'company' => ['name' => 'Example Corp', 'domain' => 'example.com', 'type' => 'business', 'country' => 'US'],
@@ -301,22 +302,22 @@ final class LookupTest extends TestCase
         $ip = $client->lookup('104.21.48.1');
         self::assertInstanceOf(\InternetData\ReverseIp::class, $ip->reverseIp);
         self::assertSame([23427, ['vetusware.com', 'imgup.net']], [$ip->reverseIp->total, $ip->reverseIp->domains]);
-        self::assertSame([$ip->hostedDomains?->total, $ip->hostedDomains?->domains], [23427, ['vetusware.com', 'imgup.net']]);
+        self::assertFalse(property_exists($ip, 'hostedDomains'));
+        self::assertSame(['total' => '4'], $ip->raw['hosted_domains']);
 
         $as = $client->lookupAsn(9009);
         self::assertInstanceOf(\InternetData\ReverseAsn::class, $as->reverseAsn);
         self::assertSame([51759, ['fotopedia.com']], [$as->reverseAsn->total, $as->reverseAsn->domains]);
-        self::assertSame([51759, ['fotopedia.com']], [$as->hostedDomains?->total, $as->hostedDomains?->domains]);
+        self::assertFalse(property_exists($as, 'hostedDomains'));
+        self::assertSame(['domains' => [1]], $as->raw['hosted_domains']);
 
         $domain = $client->lookupDomain('example.com');
         self::assertSame(
             ['192.0.2.10', 3, ['example.net', 'example.org']],
             [$domain->reverseIp?->ip, $domain->reverseIp?->total, $domain->reverseIp?->domains],
         );
-        self::assertSame(
-            ['192.0.2.10', 3, ['example.net', 'example.org']],
-            [$domain->cohostedDomains?->ip, $domain->cohostedDomains?->total, $domain->cohostedDomains?->domains],
-        );
+        self::assertFalse(property_exists($domain, 'cohostedDomains'));
+        self::assertSame(['domains' => [1]], $domain->raw['cohosted_domains']);
         self::assertSame([2, ['example.net', 'example.org']], [$domain->reverseNs?->total, $domain->reverseNs?->domains]);
         self::assertSame([0, []], [$domain->reverseMx?->total, $domain->reverseMx?->domains]);
         self::assertSame(
@@ -429,12 +430,12 @@ final class LookupTest extends TestCase
         }
     }
 
-    public function testABogonAnswerHasAnEmptyReverseIpBesideItsHostedDomains(): void
+    public function testABogonAnswerHasOnlyTheCurrentReverseIp(): void
     {
         $bogon = (new Client(new Options(httpClient: (new Stub())->client)))->lookup('10.0.0.1');
 
         self::assertSame([0, []], [$bogon->reverseIp?->total, $bogon->reverseIp?->domains]);
-        self::assertSame([0, []], [$bogon->hostedDomains?->total, $bogon->hostedDomains?->domains]);
+        self::assertFalse(property_exists($bogon, 'hostedDomains'));
     }
 
     public function testBatchConcurrencyIsConfigurablePerCall(): void
@@ -1526,60 +1527,47 @@ final class LookupTest extends TestCase
         self::assertTrue($result->isVpn);
     }
 
-    // `myIp` with a key is a lookup of the address the call came from, so a capped answer raises, with
-    // the answer as its result, and is never cached: the next call asks again.
-    public function testMyIpRaisesOnACappedAnswerAndAsksAgain(): void
+    public function testMyIpIgnoresTheRetiredFlagAndAsksAgain(): void
     {
         $stub = new Stub(['/myip' => Stub::ok(Stub::answer('45.83.91.1', ['cap_reached' => true]))]);
         $client = new Client(new Options(apiKey: 'key', httpClient: $stub->client));
 
         for ($i = 0; $i < 2; $i++) {
-            try {
-                $client->myIp();
-                self::fail('a capped answer was returned');
-            } catch (CapReachedException $e) {
-                self::assertSame(ErrorKind::QuotaExceeded, $e->kind);
-                self::assertFalse($e->isRetryable());
-                self::assertSame(200, $e->status);
-                self::assertSame('45.83.91.1', $e->result->ip);
-                self::assertTrue($e->result->capReached);
-            }
+            $result = $client->myIp();
+            self::assertSame('45.83.91.1', $result->ip);
+            self::assertTrue($result->raw['cap_reached']);
+            self::assertFalse(property_exists($result, 'capReached'));
         }
         self::assertSame(['/myip', '/myip'], $stub->calls, 'one request each, none retried or cached');
     }
 
-    // An answer that says `cap_reached: false` is an answer, and a bogon, answered locally, carries no
-    // flag at all: neither raises.
-    public function testAnUncappedAnswerAndABogonNeverRaise(): void
+    public function testNeitherALookupNorABogonHasTheRetiredFlag(): void
     {
         $stub = new Stub(Stub::lookups(['9.9.9.9' => Stub::ok(Stub::answer('9.9.9.9', ['cap_reached' => false]))]));
         $client = new Client(new Options(apiKey: 'key', httpClient: $stub->client));
 
-        self::assertFalse($client->lookup('9.9.9.9')->capReached);
-        self::assertNull($client->lookup('10.0.0.1')->capReached);
+        $public = $client->lookup('9.9.9.9');
+        self::assertFalse($public->raw['cap_reached']);
+        self::assertFalse(property_exists($public, 'capReached'));
+        self::assertFalse(property_exists($client->lookup('10.0.0.1'), 'capReached'));
         self::assertTrue($client->lookup('10.0.0.1')->isBogon);
         self::assertInstanceOf(Result::class, $client->lookupBatch(['9.9.9.9', '10.0.0.1'])['10.0.0.1']);
     }
 
-    // A capped answer kept in a PSR-16 store is read back as capped: each hit raises again, from the
-    // store, with one request in all.
-    public function testACappedAnswerInAStoreRaisesOnEveryHit(): void
+    public function testAStoreCachesAnAnswerWithTheRetiredFlagForTheConfiguredTime(): void
     {
         $stub = new Stub(Stub::lookups(['9.9.9.9' => Stub::ok(Stub::answer('9.9.9.9', ['cap_reached' => true]))]));
         $store = new ArrayStore();
         $options = static fn (): Options => new Options(cacheStore: $store, httpClient: $stub->client);
 
         foreach ([new Client($options()), new Client($options()), new Client($options())] as $client) {
-            try {
-                $client->lookup('9.9.9.9');
-                self::fail('a capped answer was returned');
-            } catch (CapReachedException $e) {
-                self::assertTrue($e->result->capReached);
-                self::assertSame('9.9.9.9', $e->result->ip);
-            }
+            $result = $client->lookup('9.9.9.9');
+            self::assertSame('9.9.9.9', $result->ip);
+            self::assertTrue($result->raw['cap_reached']);
+            self::assertFalse(property_exists($result, 'capReached'));
         }
         self::assertCount(1, $stub->calls);
-        self::assertSame([60], $store->ttls);
+        self::assertSame([3600], $store->ttls);
     }
 
     public function testMyIpIsNotCached(): void

@@ -188,7 +188,6 @@ final class Bogon
                 asn: 0,
             ),
             rwhois: new Rwhois(id: '', name: '', country: '', source: '', domain: '', abuseEmail: ''),
-            hostedDomains: new HostedDomains(total: 0, domains: []),
             raw: [],
             isBot: false,
             bot: new BotDetail(),
