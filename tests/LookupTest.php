@@ -755,6 +755,38 @@ final class LookupTest extends TestCase
         }
     }
 
+    public function testABatchErrorItCannotReadFailsThatAddressAlone(): void
+    {
+        $unreadable = [
+            ['status' => 'abc', 'error' => 'x'],
+            ['status' => null, 'error' => 'x'],
+            ['status' => 429, 'error' => null],
+            ['status' => 429],
+            ['error' => 'x'],
+            ['status' => 99, 'error' => 'x'],
+            ['status' => 1000, 'error' => 'x'],
+            ['status' => new \stdClass(), 'error' => 'x'],
+            ['status' => 429, 'error' => new \stdClass()],
+            ['status' => 429, 'error' => [1]],
+        ];
+        foreach ($unreadable as $error) {
+            $why = json_encode($error, JSON_THROW_ON_ERROR);
+            $stub = new Stub(['/batch' => Stub::ok([
+                'results' => ['9.9.9.1' => Stub::answer('9.9.9.1')],
+                'errors' => ['9.9.9.2' => $error],
+            ])]);
+            $client = new Client(new Options(cache: false, retries: 2, httpClient: $stub->client));
+
+            $answers = $client->lookupBatch(['9.9.9.1', '9.9.9.2']);
+
+            self::assertInstanceOf(Result::class, $answers['9.9.9.1'], $why);
+            self::assertInstanceOf(InternetDataException::class, $answers['9.9.9.2'], $why);
+            self::assertSame(ErrorKind::ServerError, $answers['9.9.9.2']->kind, $why);
+            self::assertSame(200, $answers['9.9.9.2']->status, $why);
+            self::assertCount(1, $stub->calls, $why);
+        }
+    }
+
     public function testABatchEntryItCannotReadFailsThatAddressAlone(): void
     {
         $stub = new Stub(['/batch' => Stub::ok([

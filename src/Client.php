@@ -704,10 +704,7 @@ final class Client
             if (array_key_exists($ip, $results)) {
                 $answers[$ip] = self::entryResult($entries[$ip], $results[$ip], $status);
             } elseif (isset($errors[$ip]) && is_array($errors[$ip])) {
-                $answers[$ip] = Errors::fromEntry(
-                    (int) ($errors[$ip]['status'] ?? 500),
-                    (string) ($errors[$ip]['error'] ?? ''),
-                );
+                $answers[$ip] = self::entryError($errors[$ip], $status);
             } else {
                 $answers[$ip] = new InternetDataException(
                     ErrorKind::ServerError, "the batch answer did not include {$ip}", $status,
@@ -715,6 +712,21 @@ final class Client
             }
         }
         return $answers;
+    }
+
+    /**
+     * A malformed status must leave the other answers in the batch intact.
+     *
+     * @param array<mixed> $error
+     */
+    private static function entryError(array $error, int $batchStatus): InternetDataException
+    {
+        $status = $error['status'] ?? null;
+        $message = $error['error'] ?? null;
+        if (!is_int($status) || $status < 400 || $status > 599 || !is_string($message)) {
+            return Errors::malformed('the error of this address is unreadable', $batchStatus);
+        }
+        return Errors::fromEntry($status, $message);
     }
 
     private static function entryResult(mixed $entry, mixed $raw, int $status): Result|InternetDataException
