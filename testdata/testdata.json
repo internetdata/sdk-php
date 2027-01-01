@@ -16467,6 +16467,11 @@
         "condition": {}
       },
       {
+        "name": "empty-condition-list",
+        "why": "An empty list can never match a visitor. Omit the condition to let everyone through.",
+        "condition": []
+      },
+      {
         "name": "every-entry-ignored",
         "why": "Ignoring false leaves this constraining nothing, so it must be refused rather than silently blocking everybody.",
         "condition": {
@@ -16704,6 +16709,33 @@
       "expect": {
         "blocked": true,
         "requests": 1
+      }
+    },
+    "shortForwardedFor": {
+      "why": "Count from the right when depth is positive. If the header has too few addresses or is missing, use the connection's peer even when the framework trusts the header. Warn once per middleware, without logging any address. Repeat each short case on the same middleware.",
+      "peer": "8.8.4.4",
+      "header": "1.1.1.1, 9.9.9.9",
+      "cases": [
+        {
+          "depth": 2,
+          "asked": "1.1.1.1",
+          "warnings": 0
+        },
+        {
+          "depth": 3,
+          "asked": "8.8.4.4",
+          "warnings": 1
+        },
+        {
+          "depth": 4,
+          "asked": "8.8.4.4",
+          "warnings": 1
+        }
+      ],
+      "missing": {
+        "depth": 1,
+        "asked": "8.8.4.4",
+        "warnings": 1
       }
     },
     "forwardedPort": {
@@ -19011,7 +19043,9 @@
       "apis-google",
       "arrowmonitor",
       "artemis web reader",
+      "barefootbuyer catalogsync/",
       "barkrowler",
+      "belby/",
       "better stack",
       "betterstack",
       "bigscootsmonitor",
@@ -19300,6 +19334,17 @@
       "Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)",
       "Mozilla/5.0 (compatible; CCBot/2.0; +https://commoncrawl.org/faq/)",
       "Mozilla/5.0 (Linux; Android 5.0) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 (compatible; Bytespider; spider-feedback@bytedance.com)",
+      "NobiBot/1.0 (+https://nobi.ai/bot)",
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36 AudEstoBot/1.0",
+      "WebfonBot/1.0 (+https://webfon.io/legal/bot)",
+      "Mozilla/5.0 (compatible; BanyanBot/1.0; +https://trybanyan.ai/bot)",
+      "BarefootBuyer CatalogSync/1.0 (+https://barefootrussia.ru/bot)",
+      "Mozilla/5.0 (compatible; Belby/1.0; +https://belby.ai)",
+      "ContextDevBot/2.0 (+https://docs.context.dev/bot)",
+      "crawler0000000000000000000000000000000000000000000000000000000000000000000000a",
+      "Acme SiteCrawler",
+      "Mozilla/5.0 (compatible; Acme SiteCrawler; +https://a.com) MyLib/2.0",
+      "0000000000000000000000000000000000000000000000000000000000000000bot/1.0",
       "Mozilla/5.0 (compatible; CensysInspect/1.1; +https://about.censys.io/)",
       "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Google-Agent; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent) Chrome/145.0.0.0 Safari/537.36",
       "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amzn-SearchBot/0.1) Chrome/119.0.6045.214 Safari/537.36",
