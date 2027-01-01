@@ -5,7 +5,7 @@
 
 The official PHP client library for the [InternetData](https://internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=sdk-php) API.
 
-It looks up what every InternetData database says about an IP address, an AS or a domain, and downloads and verifies the databases your organization is licensed for.
+Look up an IP address, an AS or a domain. You can also download the databases your organization is licensed for and fetch their checksums separately.
 
 ## Getting Started
 
@@ -305,13 +305,19 @@ $meta->size['csvgz'];              // 760
 $meta->schema['csvgz'][0]->name;   // 'start_ip'
 ```
 
-`checksums` publishes four digests per file, so a download can be verified against what the API says it served:
+`download()` and `downloadBytes()` never compare checksums. Before replacing a database you use, download the file to a separate path and check its SHA-256.
 
 ```php
+$path = '/srv/data/bogon_ip_v1.csv.gz.new';
+$client->database->download('bogon_ip_v1', 'csvgz', $path);
 $sums = $client->database->checksums('bogon_ip_v1', 'csvgz');
 
-hash_file('sha256', '/srv/data/bogon_ip_v1.csv.gz') === $sums->sha256;   // true
+if (hash_file('sha256', $path) !== $sums->sha256) {
+    throw new RuntimeException('Database checksum mismatch');
+}
 ```
+
+`checksums()` returns four digests for the current build. It takes no build ID. If a new build goes live between calls, or you download a specific older build, the checksums can differ. For a build named in a `database.updated` webhook, compare the file with the `sha256` from that event.
 
 #### Download history
 
