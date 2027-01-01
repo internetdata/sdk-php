@@ -110,6 +110,13 @@ final class Condition
                     . 'signals you act on'
                 );
             }
+            // A flag named with no value, or a list in a list, cannot be read as a condition.
+            if (!is_array($one) || array_is_list($one)) {
+                throw new \InvalidArgumentException(
+                    "internetdata: each entry of a list of block conditions must be a condition, "
+                    . "such as ['isVpn' => true]"
+                );
+            }
         }
         self::checkBounds($condition, 'blockCondition');
     }
@@ -272,6 +279,9 @@ final class Condition
             }
             if (array_is_list($want)) {
                 foreach ($want as $entry) {
+                    if (self::constraintCount($entry) === 0) {
+                        continue;
+                    }
                     if (self::matchesValue($entry, $got)) {
                         return true;
                     }

@@ -126,6 +126,52 @@ final class MiddlewareTest extends TestCase
         return new Core($options, self::selectors()->default());
     }
 
+    public function testAnEntryOfAnAnyOfListThatNamesNothingIsIgnored(): void
+    {
+        $result = self::client(self::serving(Stub::answer(self::PUBLIC_IP, [
+            'is_vpn' => false,
+            'vpn' => ['provider' => 'nordvpn'],
+        ])))->lookup(self::PUBLIC_IP);
+
+        self::assertFalse(Condition::matches(['isVpn' => [true, false]], $result));
+        self::assertFalse(Condition::matches(['isHosting' => [true, null]], $result), 'an absent member');
+        self::assertFalse(Condition::matches(['vpn' => [['provider' => false], ['provider' => 'zzz']]], $result));
+        self::assertFalse(Condition::matches(['vpn' => ['provider' => [null, 'zzz']]], $result));
+        self::assertTrue(Condition::matches(['vpn' => ['provider' => [false, 'nordvpn']]], $result));
+    }
+
+    /** @return array<string, array{0: array<mixed>}> */
+    public static function entriesThatAreNoCondition(): array
+    {
+        return [
+            'a flag named with no value' => [['isVpn']],
+            'a bare true' => [[true]],
+            'a name beside a condition' => [[['isVpn' => true], 'isTor']],
+            'a true beside a condition' => [[['isTor' => true], true]],
+            'a list in a list' => [[[['isVpn' => true]]]],
+        ];
+    }
+
+    /** @param array<mixed> $condition */
+    #[DataProvider('entriesThatAreNoCondition')]
+    public function testAnEntryOfTheListThatIsNoConditionIsRefusedWhenBuilt(array $condition): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('each entry of a list of block conditions must be a condition');
+        self::core(new MwOptions(blockCondition: $condition));
+    }
+
+    public function testATimeoutOrRetryCountOfNullIsTheDefault(): void
+    {
+        $options = new MwOptions(apiKey: 'k', timeout: null, retries: null);
+
+        self::assertSame([2.5, 0], [$options->timeout, $options->retries]);
+        self::assertSame(2.5, json_decode((string) json_encode($options), true)['timeout']);
+        self::core($options);
+        $set = new MwOptions(timeout: 1.5, retries: 3);
+        self::assertSame([1.5, 3], [$set->timeout, $set->retries]);
+    }
+
     public function testCorpusConditions(): void
     {
         $wire = json_decode(
