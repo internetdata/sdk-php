@@ -150,7 +150,10 @@ final class Core
         if ($this->options->skip !== null && ($this->options->skip)($request) === true) {
             return null;
         }
-        $ip = self::withoutPort(trim(($this->selector)($request) ?? ''));
+        $address = $this->selector instanceof WarningSelector
+            ? ($this->selector)($request, $this->warn(...))
+            : ($this->selector)($request);
+        $ip = self::withoutPort(trim($address ?? ''));
         if ($ip === '') {
             $this->warn(
                 'could not resolve a client address from this request; pass an ipSelector '

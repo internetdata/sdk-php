@@ -15,6 +15,8 @@ final class RequestView
         public readonly mixed $header,
         /** @var callable(): ?string The framework's own client-address accessor. */
         public readonly mixed $frameworkIp,
+        /** @var null|callable(): ?string Peer before the framework reads proxy headers. */
+        public readonly mixed $connectionIp = null,
     ) {
     }
 
@@ -26,5 +28,11 @@ final class RequestView
     public function frameworkIp(): ?string
     {
         return ($this->frameworkIp)();
+    }
+
+    public function connectionIp(): ?string
+    {
+        // An older adapter can omit this accessor. An explicit null from it means there is no peer.
+        return ($this->connectionIp ?? $this->frameworkIp)();
     }
 }

@@ -1403,6 +1403,50 @@ final class MiddlewareTest extends TestCase
         self::assertSame('10.0.0.1', ($selectors->xff())(new Req([], '10.0.0.1')));
     }
 
+    public function testAShortForwardedHeaderFallsBackToTheConnectionAndWarnsOnce(): void
+    {
+        $section = self::corpus()['middleware']['shortForwardedFor'];
+        $selectors = new Selectors(static fn (Req $request): RequestView => new RequestView(
+            static fn (string $name): ?string => $request->headers[strtolower($name)] ?? null,
+            static fn (): string => '1.1.1.1', // A framework that trusts the visitor's header.
+            static fn (): string => $section['peer'],
+        ));
+        $requests = ['missing' => new Req()];
+        foreach ($section['cases'] as $i => $case) {
+            $requests[$i] = new Req(['x-forwarded-for' => $section['header']]);
+        }
+        foreach ($section['cases'] + ['missing' => $section['missing']] as $i => $case) {
+            $asked = $case['asked'];
+            $warnings = [];
+            $stub = self::serving(Stub::answer($asked));
+            $core = self::core(new MwOptions(
+                client: self::client($stub),
+                ipSelector: $selectors->xff($case['depth']),
+                onWarn: static function (string $message) use (&$warnings): void {
+                    $warnings[] = $message;
+                },
+            ));
+
+            for ($n = 0; $n < 2; $n++) {
+                self::assertSame($asked, $core->evaluate($requests[$i])?->result?->ip, "depth {$case['depth']}");
+            }
+            self::assertSame(["/{$asked}", "/{$asked}"], $stub->calls);
+            self::assertCount($case['warnings'], $warnings);
+            if ($case['warnings'] > 0) {
+                self::assertSame("X-Forwarded-For held fewer addresses than depth, so the connection's own "
+                    . 'address was looked up. If that is your proxy, depth is set too high.', $warnings[0]);
+            }
+        }
+        $short = new Req(['x-forwarded-for' => '1.1.1.1'], $section['peer']);
+        self::assertSame($section['peer'], (self::selectors()->xff(2))($short));
+        $noPeer = new Selectors(static fn (): RequestView => new RequestView(
+            static fn (): string => '1.1.1.1',
+            static fn (): string => '1.1.1.1',
+            static fn (): ?string => null,
+        ));
+        self::assertNull(($noPeer->xff(2))($short));
+    }
+
     /** A proxy may write a visitor's address with its port, whichever selector reads it. */
     public function testAnAddressWrittenWithItsPortIsReadWithoutIt(): void
     {

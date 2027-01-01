@@ -34,21 +34,37 @@ final class Selectors
      * append to this header, so a visitor who sets it themselves appears first and
      * this returns their forgery. It is only trustworthy when an edge you control
      * overwrites the header. When you know how many proxies sit in front, count from
-     * the right: depth 1 is the address your nearest proxy saw.
+     * the right. Depth 1 is the address your nearest proxy saw. A positive depth
+     * past the end of the chain uses the connection's peer and warns once.
      */
     public function xff(int $depth = 0): callable
     {
-        return function (mixed $request) use ($depth): ?string {
-            $seen = ($this->view)($request);
-            $raw = $seen->header('X-Forwarded-For') ?? '';
-            $chain = array_values(array_filter(array_map('trim', explode(',', $raw)), 'strlen'));
-            if ($chain === []) {
-                return $seen->frameworkIp();
+        return new class ($this->view, $depth) implements WarningSelector {
+            /** @param callable(mixed): RequestView $view */
+            public function __construct(private readonly mixed $view, private readonly int $depth)
+            {
             }
-            if ($depth <= 0 || $depth > count($chain)) {
-                return $chain[0];
+
+            public function __invoke(mixed $request, ?callable $warn = null): ?string
+            {
+                $seen = ($this->view)($request);
+                $raw = $seen->header('X-Forwarded-For') ?? '';
+                $chain = array_values(array_filter(array_map('trim', explode(',', $raw)), 'strlen'));
+                if ($this->depth <= 0) {
+                    return $chain[0] ?? $seen->frameworkIp();
+                }
+                if ($this->depth <= count($chain)) {
+                    return $chain[count($chain) - $this->depth];
+                }
+                if ($warn !== null) {
+                    $warn(
+                        "X-Forwarded-For held fewer addresses than depth, so the connection's own "
+                        . 'address was looked up. If that is your proxy, depth is set too high.',
+                        'short_forwarded_for',
+                    );
+                }
+                return $seen->connectionIp();
             }
-            return $chain[count($chain) - $depth];
         };
     }
 
