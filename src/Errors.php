@@ -254,7 +254,8 @@ final class Errors
             return null;
         }
         if (preg_match('/^\d+$/', $value) === 1) {
-            return (int) $value;
+            // PHP clamps an overflowing cast to PHP_INT_MAX. Compare the original digits to detect it.
+            return (string) (int) $value === (ltrim($value, '0') ?: '0') ? (int) $value : null;
         }
         // The header also permits an HTTP date, and only that reaches the date
         // parser, which reads English too: `-1` as a time zone an hour away, `x` as

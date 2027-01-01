@@ -296,7 +296,7 @@ final class ClientTest extends TestCase
             '2147484' => 250,
             '9223372036854775' => 250,
             '9223372036854775807' => 250,
-            '99999999999999999999' => 250,
+            '00' . PHP_INT_MAX => 250,
         ];
         foreach ($cases as $retryAfter => $delay) {
             $throttled = [
@@ -331,7 +331,8 @@ final class ClientTest extends TestCase
     public function testARetryAfterThatIsNeitherSecondsNorAnHttpDateIsASpentQuota(): void
     {
         $invalidDays = ['Sun, 31 Nov 2099 08:49:37 GMT', 'Mon, 30 Feb 2099 08:49:37 GMT', 'Sun Nov 31 08:49:37 2099'];
-        foreach (['-1', 'x', 'tomorrow', '+1 day', 'noon', 'next week', 'soon', '1e400', ...$invalidDays] as $retryAfter) {
+        $overflow = ['9223372036854775808', '18446744073709551616', '99999999999999999999'];
+        foreach (['-1', 'x', 'tomorrow', '+1 day', 'noon', 'next week', 'soon', '1e400', ...$invalidDays, ...$overflow] as $retryAfter) {
             $refused = [
                 'status' => 429,
                 'headers' => ['Retry-After' => $retryAfter],
