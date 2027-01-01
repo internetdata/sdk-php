@@ -2,6 +2,25 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 4.0.0 - 2027-01-01
+
+### Breaking changes
+
+- Read credentials through methods to keep them out of PHP dumps ([`9ae601d`](https://github.com/internetdata/sdk-php/commit/9ae601d36b73d60d095d7f80465166a85787749a))
+- Return immutable dates and require AS country and RPKI status ([`61db2a9`](https://github.com/internetdata/sdk-php/commit/61db2a94d1dfe4bc3d4ac35ee6f975f85b8e6367))
+- Remove retired hosted domain fields and CapReachedException ([`662d635`](https://github.com/internetdata/sdk-php/commit/662d635f1ef5cb19b2a4e31e75b6f54e478afa3a))
+- Use the connection's address when X-Forwarded-For is too short ([`43c7518`](https://github.com/internetdata/sdk-php/commit/43c7518002d11caf1652445f0ddb489f28e3a972))
+
+With a positive `depth`, a short header used to select the leftmost address, which a visitor can write. A missing or short header now selects the connection's own address and the middleware logs one warning. Set `depth` to the number of trusted proxies that add an address. To check it, send a request without `X-Forwarded-For` through your proxies and count the addresses your app receives.
+
+A depth that's too high can make every visitor look like your proxy, so a rule that blocks hosting networks could block everyone. If the visitor supplies enough extra entries, the middleware can use an address they chose without warning. Only let your trusted proxies reach the app.
+
+Version 4 requires PHP 8.3 or newer. [Upgrading from 3.x](https://github.com/internetdata/sdk-php/blob/v4.0.0/README.md#upgrading-from-3x) lists the new methods and shows how to read a date or handle a spent quota.
+
+### Fixes
+
+- Recognize BarefootBuyer and Belby crawlers with allowBots ([`6df7a93`](https://github.com/internetdata/sdk-php/commit/6df7a933f4b9ee0b212b8df66cdf64ab765b8c4b))
+
 ## 3.10.3 - 2027-01-01
 
 ### Fixes
