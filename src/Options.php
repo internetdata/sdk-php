@@ -18,20 +18,23 @@ final class Options implements JsonSerializable
     /** The longest TTL, in seconds, a store can be told: well inside the ~9.2e18 an int holds. */
     private const TTL_CEILING = 9e15;
 
+    private readonly \SensitiveParameterValue $apiKey;
+    private readonly \SensitiveParameterValue $baseUrl;
+
     public function __construct(
         /**
          * Your API key: create a free one in the console. A batch needs a key on a paid
          * plan. A database download needs a key carrying the `db.download` scope.
          */
         #[\SensitiveParameter]
-        public readonly ?string $apiKey = null,
+        ?string $apiKey = null,
         /**
          * Where the API is. `new Client` refuses one no request can be sent to, and one with an `@`
          * past its host, its path included: percent-encode a `/`, `?` or `#` in a password, and write
          * any other `@` as `%40`. Also encode backslashes (`%5C`) and control characters in a login.
          */
         #[\SensitiveParameter]
-        public readonly string $baseUrl = Client::DEFAULT_BASE_URL,
+        string $baseUrl = Client::DEFAULT_BASE_URL,
         /** Retry attempts for a transient failure. */
         public readonly int $retries = 2,
         /**
@@ -77,6 +80,8 @@ final class Options implements JsonSerializable
          */
         public readonly ?CacheInterface $cacheStore = null,
     ) {
+        $this->apiKey = new \SensitiveParameterValue($apiKey);
+        $this->baseUrl = new \SensitiveParameterValue($baseUrl);
         if ($cacheMaxSize < 1) {
             throw new InvalidArgumentException('cacheMaxSize must be at least 1; pass cache: false to disable');
         }
@@ -102,6 +107,16 @@ final class Options implements JsonSerializable
         CallOptions::assertTimeout($timeout);
     }
 
+    public function apiKey(): ?string
+    {
+        return $this->apiKey->getValue();
+    }
+
+    public function baseUrl(): string
+    {
+        return $this->baseUrl->getValue();
+    }
+
     /**
      * What `var_dump` and `print_r` show: neither the key nor a login in the base URL.
      *
@@ -110,8 +125,8 @@ final class Options implements JsonSerializable
     public function __debugInfo(): array
     {
         return array_merge(get_object_vars($this), [
-            'apiKey' => $this->apiKey === null ? null : '(hidden)',
-            'baseUrl' => Errors::shownBase($this->baseUrl),
+            'apiKey' => $this->apiKey() === null ? null : '(hidden)',
+            'baseUrl' => Errors::shownBase($this->baseUrl()),
         ]);
     }
 

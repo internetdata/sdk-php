@@ -20,6 +20,9 @@ final class Options implements JsonSerializable
     public readonly float $timeout;
     public readonly int $retries;
 
+    private readonly \SensitiveParameterValue $apiKey;
+    private readonly \SensitiveParameterValue $baseUrl;
+
     public function __construct(
         /**
          * An existing client to use. Prefer this if you already hold one: two clients
@@ -29,13 +32,13 @@ final class Options implements JsonSerializable
         public readonly ?Client $client = null,
         /** With none, or a blank one, and no `client`, the middleware warns when it is built. */
         #[\SensitiveParameter]
-        public readonly ?string $apiKey = null,
+        ?string $apiKey = null,
         /**
          * Where the API is, null for the default. One no request can be sent to is refused when the
          * middleware is built. Ignored when `client` is given.
          */
         #[\SensitiveParameter]
-        public readonly ?string $baseUrl = null,
+        ?string $baseUrl = null,
         /**
          * Seconds a lookup may hold the request. Null defaults to 2.5, a much tighter bound
          * than the client's own 30. Ignored when `client` is given.
@@ -108,8 +111,20 @@ final class Options implements JsonSerializable
          */
         public readonly mixed $onError = null,
     ) {
+        $this->apiKey = new \SensitiveParameterValue($apiKey);
+        $this->baseUrl = new \SensitiveParameterValue($baseUrl);
         $this->timeout = $timeout ?? 2.5;
         $this->retries = $retries ?? 0;
+    }
+
+    public function apiKey(): ?string
+    {
+        return $this->apiKey->getValue();
+    }
+
+    public function baseUrl(): ?string
+    {
+        return $this->baseUrl->getValue();
     }
 
     /**
@@ -120,8 +135,8 @@ final class Options implements JsonSerializable
     public function __debugInfo(): array
     {
         return array_merge(get_object_vars($this), [
-            'apiKey' => $this->apiKey === null ? null : '(hidden)',
-            'baseUrl' => $this->baseUrl === null ? null : Errors::shownBase($this->baseUrl),
+            'apiKey' => $this->apiKey() === null ? null : '(hidden)',
+            'baseUrl' => $this->baseUrl() === null ? null : Errors::shownBase($this->baseUrl()),
         ]);
     }
 

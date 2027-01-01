@@ -142,10 +142,10 @@ final class OauthTest extends TestCase
                 $got = self::call(self::client($stub), $operation, $args);
 
                 foreach ($case['expect']['present'] as $name => $value) {
-                    self::assertSame($value, $got->{self::camel($name)}, "{$label}: {$name}");
+                    self::assertSame($value, self::member($got, $name), "{$label}: {$name}");
                 }
                 foreach ($case['expect']['absent'] as $name) {
-                    self::assertNull($got->{self::camel($name)}, "{$label}: {$name} must be ABSENT");
+                    self::assertNull(self::member($got, $name), "{$label}: {$name} must be ABSENT");
                 }
             }
         }
@@ -447,10 +447,10 @@ final class OauthTest extends TestCase
         $first = $oauth->createPkce();
 
         self::assertSame($pkce['challenge'], $oauth->pkceChallenge($pkce['verifier']));
-        self::assertMatchesRegularExpression('/' . $pkce['generatedVerifierPattern'] . '/', $first->verifier);
-        self::assertSame($oauth->pkceChallenge($first->verifier), $first->challenge);
+        self::assertMatchesRegularExpression('/' . $pkce['generatedVerifierPattern'] . '/', $first->verifier());
+        self::assertSame($oauth->pkceChallenge($first->verifier()), $first->challenge);
         self::assertSame($pkce['method'], $first->method);
-        self::assertNotSame($first->verifier, $oauth->createPkce()->verifier, 'two pairs share a verifier');
+        self::assertNotSame($first->verifier(), $oauth->createPkce()->verifier(), 'two pairs share a verifier');
     }
 
     public function testRegisterPostsExactlyItsJsonBodyAndRefusesAnEmptyUriUnsent(): void
@@ -489,10 +489,10 @@ final class OauthTest extends TestCase
         foreach ($register['responses']['cases'] as $case) {
             $got = self::client(new OauthStub([$case]))->oauth->register($uris);
             foreach ($case['expect']['present'] as $name => $value) {
-                self::assertSame($value, $got->{self::camel($name)}, "{$case['name']}: {$name}");
+                self::assertSame($value, self::member($got, $name), "{$case['name']}: {$name}");
             }
             foreach ($case['expect']['absent'] as $name) {
-                self::assertNull($got->{self::camel($name)}, "{$case['name']}: {$name} must be ABSENT");
+                self::assertNull(self::member($got, $name), "{$case['name']}: {$name} must be ABSENT");
             }
         }
         foreach ($register['unreadable']['cases'] as $case) {
@@ -568,8 +568,8 @@ final class OauthTest extends TestCase
             }
             if ($case['expect']['outcome'] === 'token') {
                 self::assertInstanceOf(TokenResponse::class, $outcome, $name);
-                $want = $case['expect']['token']['access_token'] ?? $outcome->accessToken;
-                self::assertSame($want, $outcome->accessToken, $name);
+                $want = $case['expect']['token']['access_token'] ?? $outcome->accessToken();
+                self::assertSame($want, $outcome->accessToken(), $name);
                 continue;
             }
             self::assertOutcome($outcome, ['type' => $case['expect']['outcome']] + $case['expect'], $name);
@@ -780,9 +780,10 @@ final class OauthTest extends TestCase
         self::assertSame("{$want['method']} {$want['path']}", $got, $label);
     }
 
-    private static function camel(string $wire): string
+    private static function member(object $answer, string $wire): mixed
     {
-        return lcfirst(str_replace('_', '', ucwords($wire, '_')));
+        $name = lcfirst(str_replace('_', '', ucwords($wire, '_')));
+        return method_exists($answer, $name) ? $answer->{$name}() : $answer->{$name};
     }
 
     /**

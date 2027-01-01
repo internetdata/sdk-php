@@ -67,9 +67,9 @@ final class OauthTest extends TestCase
             self::assertSame('slow_down', $e->errorCode);
             return;
         }
-        self::assertNotSame('', $device->deviceCode);
-        self::assertNotSame('', $device->userCode);
-        self::assertSame(self::DEVICE_PAGE, $device->verificationUri);
+        self::assertNotSame('', $device->deviceCode());
+        self::assertNotSame('', $device->userCode());
+        self::assertSame(self::DEVICE_PAGE, $device->verificationUri());
         self::assertGreaterThan(0, $device->expiresIn);
         self::assertGreaterThan(0, $device->interval);
     }

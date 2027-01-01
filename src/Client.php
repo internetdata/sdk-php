@@ -85,7 +85,7 @@ final class Client
     public function __construct(#[\SensitiveParameter] Options $options = new Options())
     {
         $ownHttp = $options->httpClient === null && !self::guzzleHandlerReplaced();
-        $baseUrl = self::usableBaseUrl($options->baseUrl, $ownHttp);
+        $baseUrl = self::usableBaseUrl($options->baseUrl(), $ownHttp);
         // The spec gives the lookups a host of their own, which the generated
         // request builders would use over this one: a client given any other base
         // URL would look its addresses up in production.
@@ -96,7 +96,7 @@ final class Client
         // Set only when there is one: `Authorization: Bearer ` with nothing after
         // it is a credential nobody gave, though the API reads it as none, so a key
         // of blanks alone is trimmed away.
-        $apiKey = trim($options->apiKey ?? '');
+        $apiKey = trim($options->apiKey() ?? '');
         if ($apiKey !== '') {
             $config->setAccessToken($apiKey);
         }

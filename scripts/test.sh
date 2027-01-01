@@ -2,11 +2,11 @@
 
 # The whole suite, against one PHP version, in docker.
 #
-#   ./scripts/test.sh                       # 8.3
-#   PHP_VERSION=8.2 ./scripts/test.sh       # the floor
+#   ./scripts/test.sh                       # 8.3, the floor
+#   PHP_VERSION=8.6 ./scripts/test.sh
 #
 # Dependencies are resolved fresh for the requested interpreter, because the
-# PHPUnit major that supports 8.2 is not the one that supports 8.5.
+# PHPUnit major that supports 8.3 is not the one that supports 8.6.
 
 set -euo pipefail
 

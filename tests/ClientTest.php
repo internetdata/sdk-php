@@ -32,7 +32,7 @@ final class ClientTest extends TestCase
         foreach ([new Options(), new Options(apiKey: ''), new Options(apiKey: '   '), new Options(apiKey: "\t")] as $i => $options) {
             $stub = new Stub([Stub::LIST => Stub::ok(['databases' => []])]);
             $client = new Client(new Options(
-                apiKey: $options->apiKey,
+                apiKey: $options->apiKey(),
                 httpClient: $stub->client,
             ));
 

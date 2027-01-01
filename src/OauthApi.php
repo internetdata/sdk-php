@@ -430,7 +430,7 @@ final class OauthApi
                 throw new OauthExpiredTokenException('expired_token');
             }
             try {
-                return $this->exchangeDevice($clientId, $device->deviceCode, $options);
+                return $this->exchangeDevice($clientId, $device->deviceCode(), $options);
             } catch (OauthException $e) {
                 // RFC 8628: slow_down widens the interval for every later request, not just the next.
                 if ($e->errorCode === 'slow_down') {

@@ -103,15 +103,15 @@ final class Core
         }
         $this->selector = $options->ipSelector ?? $defaultIpSelector;
         $this->client = $options->client ?? new Client(new ClientOptions(
-            apiKey: $options->apiKey,
-            baseUrl: $options->baseUrl ?? Client::DEFAULT_BASE_URL,
+            apiKey: $options->apiKey(),
+            baseUrl: $options->baseUrl() ?? Client::DEFAULT_BASE_URL,
             retries: $options->retries,
             timeout: $options->timeout,
             cacheStore: $options->cacheStore,
         ));
         // An unset environment variable reads as no key, and the middleware still works, on the
         // small quota this server's address has. Said once, and under PHP-FPM once an hour.
-        if ($options->client === null && trim($options->apiKey ?? '') === '') {
+        if ($options->client === null && trim($options->apiKey() ?? '') === '') {
             $this->warn(
                 'no API key is set, so addresses are looked up on the small quota this server\'s own '
                 . 'address has, with the basic fields alone. Pass apiKey, or a client of your own: '

@@ -13,7 +13,7 @@ It looks up what every InternetData database says about an IP address, an AS or 
 composer require internetdata/internetdata
 ```
 
-Requires PHP 8.2 or newer. Everything is typed, and the fields a plan leaves out are nullable so an absent answer never reads as a false one.
+Requires PHP 8.3 or newer. Everything is typed, and the fields a plan leaves out are nullable so an absent answer never reads as a false one.
 
 ## Usage
 
@@ -342,16 +342,16 @@ A program running on the person's own machine can let them sign in with a browse
 $device = $client->oauth->deviceAuthorization('your-client-id', [
     'scope' => 'account.read apikeys.read apikeys.reveal',
 ]);
-echo "Open {$device->verificationUri} and enter {$device->userCode}\n";
+echo "Open {$device->verificationUri()} and enter {$device->userCode()}\n";
 
 $token = $client->oauth->pollDeviceToken('your-client-id', $device);
-if ($token->apikey === null) {
+if ($token->apikey() === null) {
     throw new RuntimeException("no API key came back: none was picked, or it can't be shown again");
 }
-$keyed = new Client(new Options(apiKey: $token->apikey));
+$keyed = new Client(new Options(apiKey: $token->apikey()));
 ```
 
-A denied sign-in throws `OauthAccessDeniedException` and a code that ran out `OauthExpiredTokenException`. `$client->oauth->revoke('your-client-id', $token->refreshToken)` signs the machine out again. Only a client we registered, such as our CLI, can use the device flow: an app of your own signs people in with the authorization code flow below.
+A denied sign-in throws `OauthAccessDeniedException` and a code that ran out `OauthExpiredTokenException`. `$client->oauth->revoke('your-client-id', $token->refreshToken())` signs the machine out again. Only a client we registered, such as our CLI, can use the device flow: an app of your own signs people in with the authorization code flow below.
 
 ### Sign in with OAuth (authorization code)
 
@@ -366,10 +366,10 @@ $url = $client->oauth->authorizationUrl('your-client-id', $redirectUri, $pkce->c
     'scope' => 'apikeys.use', 'state' => 'your-state',
 ]);
 // Open $url in the browser. Its redirect to $redirectUri carries code and state.
-$token = $client->oauth->exchangeAuthorizationCode('your-client-id', $code, $pkce->verifier, $redirectUri);
+$token = $client->oauth->exchangeAuthorizationCode('your-client-id', $code, $pkce->verifier(), $redirectUri);
 ```
 
-Check that `state` came back as you sent it before you exchange `code`, which works once. The client ID can also be the https URL of a client metadata document your app serves, and such an app is never handed a key, so `$token->apikey` stays `null`.
+Check that `state` came back as you sent it before you exchange `code`, which works once. The client ID can also be the https URL of a client metadata document your app serves, and such an app is never handed a key, so `$token->apikey()` stays `null`.
 
 ### Register a client
 
@@ -394,6 +394,19 @@ $result->company === null;        // on the free plan: no company object
 $result->asn->type;               // null on the free plan, never ''
 $result->location->city;          // null on the free plan, never ''
 ```
+
+## Upgrading from 3.x
+
+Use PHP 8.3 or newer. The constructor arguments for your options and sign-in objects stay the same. To read a secret, add parentheses. For example, change `$token->refreshToken` to `$token->refreshToken()`.
+
+| Object | Methods to use in place of properties |
+|---|---|
+| `Options` and `Middleware\Options` | `apiKey()`, `baseUrl()` |
+| `Pkce` | `verifier()` |
+| `TokenResponse` | `accessToken()`, `refreshToken()`, `apikey()` |
+| `DeviceAuthorization` | `deviceCode()`, `userCode()`, `verificationUri()`, `verificationUriComplete()` |
+
+This keeps keys, passwords in the base URL, tokens and sign-in codes and links out of PHP, Laravel and Symfony dumps of these objects. A dump of the value a method returns still shows it. If you save a token between runs, save the value in your secret store. `json_encode()` leaves the secrets out and `serialize()` throws on these objects.
 
 ## Other Libraries
 

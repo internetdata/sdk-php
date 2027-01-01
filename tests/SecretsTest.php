@@ -25,6 +25,8 @@ use InternetData\Pkce;
 use InternetData\TokenResponse;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
+use Symfony\Component\VarDumper\Cloner\VarCloner;
+use Symfony\Component\VarDumper\Dumper\CliDumper;
 
 /**
  * What an app sees when it dumps the client or a failure: never the API key, a login in the base
@@ -47,22 +49,55 @@ final class SecretsTest extends TestCase
         ini_set('zend.exception_ignore_args', $this->recorded);
     }
 
+    public function testFrameworkDumpsHideTheClientKeyAndSignInValues(): void
+    {
+        // VarDumper also reads the actual properties, even if __debugInfo hides them.
+        $url = 'https://login-s3:pass-s3@gateway.example.test';
+        $options = new Options(apiKey: 'key-s3', baseUrl: $url);
+        $values = [
+            $options,
+            new MwOptions(apiKey: 'key-s3', baseUrl: $url),
+            new Client($options),
+            new TokenResponse('acc3ss-s3', 'Bearer', 3600, 'r3fresh-s3', 'a b', 'key_1', 'ap1key-s3'),
+            new Pkce('v3rifier-s3', 'the-challenge'),
+            new DeviceAuthorization('d3vice-s3', 'user-s3', 'https://example.test/uri-s3', 600, 5,
+                'https://example.test/complete-s3'),
+        ];
+        $cloner = new VarCloner();
+        $dumper = new CliDumper();
+        $shown = [];
+        foreach ($values as $value) {
+            $dump = $dumper->dump($cloner->cloneVar($value), true);
+            self::assertStringContainsString((new \ReflectionClass($value))->getShortName(), $dump);
+            if (str_contains($dump, '-s3')) {
+                $shown[] = $value::class;
+            }
+        }
+        self::assertSame([], $shown);
+    }
+
     public function testADumpedSignInShowsNoTokenKeyVerifierOrDeviceCode(): void
     {
         $tokens = new TokenResponse('acc3ss-s3', 'Bearer', 3600, 'r3fresh-s3', 'a b', 'key_1', 'ap1key-s3');
         $pkce = new Pkce('v3rifier-s3', 'the-challenge');
-        $device = new DeviceAuthorization('d3vice-s3', 'ABCD-EFGH', 'https://example.test/device', 600, 5);
+        $device = new DeviceAuthorization('d3vice-s3', 'user-s3', 'https://example.test/uri-s3', 600, 5,
+            'https://example.test/complete-s3');
 
         foreach ([$tokens, $pkce, $device] as $value) {
-            foreach (self::dumps($value) as $form => $text) {
+            foreach (self::dumps($value) + ['json' => self::json($value)] as $form => $text) {
                 self::assertStringNotContainsString('-s3', $text, $value::class . " {$form}");
             }
         }
         self::assertStringContainsString('key_1', print_r($tokens, true));
-        self::assertStringContainsString('ABCD-EFGH', print_r($device, true));
-        // The values themselves, and what an app stores with `json_encode`, are as they were.
-        self::assertSame('r3fresh-s3', $tokens->refreshToken);
-        self::assertStringContainsString('r3fresh-s3', (string) json_encode($tokens));
+        self::assertStringContainsString('600', print_r($device, true));
+        self::assertSame('acc3ss-s3', $tokens->accessToken());
+        self::assertSame('r3fresh-s3', $tokens->refreshToken());
+        self::assertSame('ap1key-s3', $tokens->apikey());
+        self::assertSame('v3rifier-s3', $pkce->verifier());
+        self::assertSame('d3vice-s3', $device->deviceCode());
+        self::assertSame('user-s3', $device->userCode());
+        self::assertSame('https://example.test/uri-s3', $device->verificationUri());
+        self::assertSame('https://example.test/complete-s3', $device->verificationUriComplete());
         self::assertNull((new TokenResponse('a', 'Bearer', 1))->__debugInfo()['refreshToken']);
     }
 
@@ -87,8 +122,11 @@ final class SecretsTest extends TestCase
                 '(array)' => print_r((array) $value, true),
             ]);
         }
-        // The options hold both as the public properties the app set, which only a dump and JSON leave out.
-        self::assertHidden('options', self::dumps($options) + ['json' => self::json($options)]);
+        foreach ([$options, new MwOptions(apiKey: $options->apiKey(), baseUrl: $options->baseUrl())] as $value) {
+            self::assertHidden('options', self::dumps($value) + ['json' => self::json($value)]);
+            self::assertSame('k3y-secret', $value->apiKey());
+            self::assertSame('https://user:l0gin-secret@gateway.example.test', $value->baseUrl());
+        }
     }
 
     public function testADumpOfOptionsShowsNoPasswordPastedUnencoded(): void
